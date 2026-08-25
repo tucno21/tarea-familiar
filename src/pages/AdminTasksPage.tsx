@@ -1,0 +1,213 @@
+import { useState, useEffect, type FC } from 'react'
+import { Link } from 'react-router-dom'
+import { Card, Button } from '@/components/ui'
+import {
+  CheckSquare,
+  Plus,
+  Edit2,
+  Power,
+  Calendar,
+  Filter,
+} from 'lucide-react'
+import { useAdminStore } from '@/features/admin'
+import { formatTaskFrequency } from '@/lib/utils'
+
+export const AdminTasksPage: FC = () => {
+  const { tasks, hijos, loadTasks, loadHijos, toggleTaskActive, isLoading } = useAdminStore()
+
+  const [selectedHijoFilter, setSelectedHijoFilter] = useState<string>('all')
+  const [selectedStatusFilter, setSelectedStatusFilter] = useState<'all' | 'active' | 'inactive'>('all')
+
+  useEffect(() => {
+    loadTasks()
+    loadHijos()
+  }, [loadTasks, loadHijos])
+
+  const hijoMap = new Map(hijos.map((h) => [h.id, h]))
+
+  // Filter tasks
+  const filteredTasks = tasks.filter((task) => {
+    if (selectedHijoFilter !== 'all' && task.asignadoA !== selectedHijoFilter) {
+      return false
+    }
+    if (selectedStatusFilter === 'active' && !task.activo) {
+      return false
+    }
+    if (selectedStatusFilter === 'inactive' && task.activo) {
+      return false
+    }
+    return true
+  })
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Gestión de Tareas</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Crea, edita y programa las tareas asignadas a tus hijos
+          </p>
+        </div>
+        <Link to="/admin/tareas/nueva">
+          <Button className="gap-2 self-start bg-blue-600 hover:bg-blue-700">
+            <Plus className="w-4 h-4" /> Nueva Tarea
+          </Button>
+        </Link>
+      </div>
+
+      {/* Filters Bar */}
+      <Card className="p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-white dark:bg-gray-900 shadow-xs">
+        <div className="flex items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
+          <Filter className="w-4 h-4" /> Filtros:
+        </div>
+
+        <div className="flex flex-wrap gap-2.5">
+          {/* Filter by Child */}
+          <select
+            value={selectedHijoFilter}
+            onChange={(e) => setSelectedHijoFilter(e.target.value)}
+            className="text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-1.5 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="all">Todos los hijos ({hijos.length})</option>
+            {hijos.map((hijo) => (
+              <option key={hijo.id} value={hijo.id}>
+                {hijo.nombre}
+              </option>
+            ))}
+          </select>
+
+          {/* Filter by Status */}
+          <select
+            value={selectedStatusFilter}
+            onChange={(e) => setSelectedStatusFilter(e.target.value as 'all' | 'active' | 'inactive')}
+            className="text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-1.5 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="all">Todos los estados</option>
+            <option value="active">Solo activas</option>
+            <option value="inactive">Solo inactivas</option>
+          </select>
+        </div>
+      </Card>
+
+      {/* Task List */}
+      {isLoading ? (
+        <div className="py-12 text-center text-xs text-gray-400 flex items-center justify-center gap-2">
+          <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+          <span>Cargando tareas...</span>
+        </div>
+      ) : filteredTasks.length > 0 ? (
+        <div className="grid grid-cols-1 gap-3.5">
+          {filteredTasks.map((task) => {
+            const assignedChild = hijoMap.get(task.asignadoA)
+            return (
+              <Card
+                key={task.id}
+                className={`p-5 transition-all ${
+                  task.activo
+                    ? 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xs'
+                    : 'border-gray-200 dark:border-gray-800/60 bg-gray-50/70 dark:bg-gray-900/30 opacity-75'
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1.5 flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-bold text-base text-gray-900 dark:text-white">
+                        {task.titulo}
+                      </h3>
+                      <span
+                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                          task.activo
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900'
+                            : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700'
+                        }`}
+                      >
+                        {task.activo ? 'Activa' : 'Inactiva'}
+                      </span>
+                    </div>
+
+                    {task.descripcion && (
+                      <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2">
+                        {task.descripcion}
+                      </p>
+                    )}
+
+                    <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400 pt-1 flex-wrap">
+                      {/* Assigned Child */}
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px] font-bold">
+                          {assignedChild?.nombre.charAt(0).toUpperCase() || 'H'}
+                        </div>
+                        <span className="font-medium text-gray-700 dark:text-gray-300">
+                          {assignedChild?.nombre || 'Hijo no asignado'}
+                        </span>
+                      </div>
+
+                      {/* Frequency */}
+                      <div className="flex items-center gap-1">
+                        <Calendar className="w-3.5 h-3.5 text-blue-500" />
+                        <span>{formatTaskFrequency(task)}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                    <Link to={`/admin/tareas/${task.id}/editar`}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-1.5 text-xs py-1.5 px-3"
+                        title="Editar tarea"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" /> Editar
+                      </Button>
+                    </Link>
+
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => toggleTaskActive(task.id)}
+                      className={`gap-1.5 text-xs py-1.5 px-3 ${
+                        task.activo
+                          ? 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                          : 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                      }`}
+                      title={task.activo ? 'Desactivar tarea' : 'Activar tarea'}
+                    >
+                      <Power className="w-3.5 h-3.5" />
+                      {task.activo ? 'Desactivar' : 'Activar'}
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            )
+          })}
+        </div>
+      ) : (
+        <Card className="p-12 text-center space-y-3 border-dashed border-gray-300 dark:border-gray-800">
+          <div className="w-14 h-14 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-600 flex items-center justify-center mx-auto">
+            <CheckSquare className="w-7 h-7" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="font-semibold text-base text-gray-900 dark:text-white">
+              No se encontraron tareas
+            </h3>
+            <p className="text-xs text-gray-400 max-w-sm mx-auto">
+              {tasks.length === 0
+                ? 'Aún no has creado ninguna tarea para tus hijos. Empieza creando la primera.'
+                : 'No hay tareas que coincidan con los filtros seleccionados.'}
+            </p>
+          </div>
+          <Link to="/admin/tareas/nueva" className="inline-block pt-2">
+            <Button className="gap-2">
+              <Plus className="w-4 h-4" /> Crear Tarea
+            </Button>
+          </Link>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+export default AdminTasksPage

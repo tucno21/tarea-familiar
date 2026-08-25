@@ -2,39 +2,49 @@ export type UserRole = 'admin' | 'hijo'
 
 export interface User {
   id: string
-  name: string
+  username: string
+  passwordHash: string
   role: UserRole
-  pin: string
-  avatar?: string
-  color?: string
-  createdAt?: string
+  nombre: string
+  avatarColor?: string
 }
 
-export type DayOfWeek = 0 | 1 | 2 | 3 | 4 | 5 | 6 // 0: Sunday, 1: Monday, ...
+export type Frequency = 'diaria' | 'dias_especificos'
 
 export interface Task {
   id: string
-  title: string
-  description?: string
-  assignedTo: string // userId or 'all'
-  daysOfWeek: DayOfWeek[] // empty array or all days for daily
-  points?: number
+  titulo: string
+  descripcion?: string
+  frecuencia: Frequency
+  diasSemana?: number[] // (0=domingo...6=sábado, solo si frecuencia es 'dias_especificos')
+  asignadoA: string // (userId del hijo)
+  activo: boolean
   createdAt: string
   updatedAt: string
 }
 
-export type CompletionStatus = 'pending_review' | 'approved' | 'rejected'
+export type CompletionStatus = 'pendiente_revision' | 'aprobado' | 'rechazado'
 
-export interface TaskCompletion {
+export interface Completion {
   id: string
   taskId: string
   userId: string
-  date: string // YYYY-MM-DD
-  photoUrl?: string
-  photoBlob?: Blob
-  status: CompletionStatus
-  submittedAt: string
-  reviewedAt?: string
-  feedback?: string
-  syncStatus: 'synced' | 'pending_upload' | 'failed'
+  fecha: string // (YYYY-MM-DD)
+  horaCompletado: string
+  fotoLocalBlob?: Blob
+  fotoRemotaUrl?: string
+  estado: CompletionStatus
+  sincronizado: boolean
+  comentarioAdmin?: string
+  createdAt: string
+}
+
+export interface SyncQueueItem {
+  id: string
+  tipo: 'completion' | 'task'
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  payload: any
+  intentos: number
+  ultimoIntento?: string
+  error?: string
 }

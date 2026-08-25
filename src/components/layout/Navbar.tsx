@@ -29,7 +29,7 @@ export const Navbar: FC = () => {
         <div className="flex items-center gap-2">
           {currentUser && (
             <div className="text-xs px-2.5 py-1 bg-gray-100 dark:bg-gray-800 rounded-full text-gray-700 dark:text-gray-300 font-medium">
-              {currentUser.name} ({currentUser.role === 'admin' ? 'Papá' : 'Hijo'})
+              {currentUser.nombre} ({currentUser.role === 'admin' ? 'Papá' : 'Hijo'})
             </div>
           )}
 

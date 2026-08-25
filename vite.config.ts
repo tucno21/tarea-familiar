@@ -15,11 +15,13 @@ export default defineConfig({
       manifest: {
         name: 'Tareas Familia',
         short_name: 'Tareas',
-        description: 'PWA para gestión de cumplimiento de tareas familiares',
-        theme_color: '#3b82f6',
-        background_color: '#ffffff',
+        description: 'PWA para gestión y cumplimiento de tareas familiares',
+        theme_color: '#2563eb',
+        background_color: '#f8fafc',
         display: 'standalone',
+        orientation: 'portrait-primary',
         start_url: '/',
+        scope: '/',
         icons: [
           {
             src: '/icons/icon-192x192.png',
@@ -31,11 +33,35 @@ export default defineConfig({
             sizes: '512x512',
             type: 'image/png',
           },
+          {
+            src: '/icons/icon-maskable-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any maskable',
+          },
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,json}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,json,webmanifest}'],
+        navigateFallback: '/index.html',
         runtimeCaching: [
+          // Google Apps Script API calls: NetworkFirst strategy
+          {
+            urlPattern: /^https:\/\/script\.google\.com\/.*/i,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'google-apps-script-cache',
+              networkTimeoutSeconds: 10,
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 24 * 60 * 60, // 24 hours
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          // Static fonts and styles
           {
             urlPattern: ({ request }) =>
               request.destination === 'style' ||
@@ -45,18 +71,19 @@ export default defineConfig({
             options: {
               cacheName: 'static-resources',
               expiration: {
-                maxEntries: 50,
+                maxEntries: 60,
                 maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
               },
             },
           },
+          // Images and icons: CacheFirst
           {
             urlPattern: ({ request }) => request.destination === 'image',
             handler: 'CacheFirst',
             options: {
               cacheName: 'images-cache',
               expiration: {
-                maxEntries: 60,
+                maxEntries: 100,
                 maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
               },
             },

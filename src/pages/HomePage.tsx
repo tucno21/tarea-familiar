@@ -1,63 +1,178 @@
-import type { FC } from 'react'
-import { Card, Button } from '@/components/ui'
-import { CheckCircle2, Calendar, Sparkles, Wifi } from 'lucide-react'
-import { useOnlineStatus } from '@/hooks'
+import { useState, useEffect, type FC } from 'react'
+import { Card } from '@/components/ui'
+import { Calendar, CheckCircle2, Clock, Sparkles, CheckCheck } from 'lucide-react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
+import { useAuthStore } from '@/features/auth'
+import { useTaskStore } from '@/features/tasks'
+import { TaskCard, PhotoCaptureModal, CompletedTaskItem } from '@/components/tasks'
+import type { Task } from '@/types'
 
 export const HomePage: FC = () => {
-  const isOnline = useOnlineStatus()
+  const { currentUser } = useAuthStore()
+  const { pendingTasks, completedTasks, isLoading, loadTodayTasks } = useTaskStore()
+
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null)
+  const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false)
+
   const todayFormatted = format(new Date(), "EEEE, d 'de' MMMM", { locale: es })
+
+  useEffect(() => {
+    if (currentUser?.id) {
+      loadTodayTasks(currentUser.id)
+    }
+  }, [currentUser?.id, loadTodayTasks])
+
+  const handleOpenPhotoCapture = (task: Task) => {
+    setSelectedTask(task)
+    setIsPhotoModalOpen(true)
+  }
+
+  const handleClosePhotoCapture = () => {
+    setSelectedTask(null)
+    setIsPhotoModalOpen(false)
+  }
+
+  const totalToday = pendingTasks.length + completedTasks.length
+  const completedCount = completedTasks.length
+  const pendingCount = pendingTasks.length
 
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl p-6 text-white shadow-lg">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-blue-100 text-sm font-medium mb-1">
-              <Calendar className="w-4 h-4" />
-              <span className="capitalize">{todayFormatted}</span>
-            </div>
-            <h1 className="text-2xl font-bold">¡Hola! Listo para tus tareas</h1>
+      <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 rounded-2xl p-6 text-white shadow-lg shadow-blue-500/10">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-blue-100 text-xs font-medium">
+            <Calendar className="w-3.5 h-3.5" />
+            <span className="capitalize">{todayFormatted}</span>
           </div>
-          <div className="flex items-center gap-1.5 px-3 py-1 bg-white/20 backdrop-blur-xs rounded-full text-xs font-medium">
-            <Wifi className="w-3.5 h-3.5" />
-            <span>{isOnline ? 'En línea' : 'Modo Offline'}</span>
-          </div>
+          <h1 className="text-2xl font-bold">
+            ¡Hola, {currentUser?.nombre || 'Hijo'}! 👋
+          </h1>
+          <p className="text-xs sm:text-sm text-blue-100">
+            {pendingCount > 0
+              ? `Tienes ${pendingCount} ${pendingCount === 1 ? 'tarea pendiente' : 'tareas pendientes'} para hoy.`
+              : '¡Todo listo por hoy! No te quedan tareas pendientes.'}
+          </p>
         </div>
       </div>
 
-      {/* Overview Cards */}
+      {/* Progress Cards */}
       <div className="grid grid-cols-2 gap-4">
-        <Card className="flex flex-col items-center justify-center p-5 text-center">
-          <div className="p-3 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-xl mb-2">
-            <Sparkles className="w-6 h-6" />
+        <Card className="flex flex-col items-center justify-center p-4 text-center">
+          <div className="p-2.5 bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 rounded-xl mb-1.5">
+            <Clock className="w-5 h-5" />
           </div>
-          <span className="text-2xl font-bold text-gray-900 dark:text-white">0 / 0</span>
-          <span className="text-xs text-gray-500 dark:text-gray-400">Completadas hoy</span>
+          <span className="text-xl font-bold text-gray-900 dark:text-white">
+            {pendingCount}
+          </span>
+          <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+            Pendientes
+          </span>
         </Card>
 
-        <Card className="flex flex-col items-center justify-center p-5 text-center">
-          <div className="p-3 bg-green-100 dark:bg-green-900/40 text-green-600 dark:text-green-400 rounded-xl mb-2">
-            <CheckCircle2 className="w-6 h-6" />
+        <Card className="flex flex-col items-center justify-center p-4 text-center">
+          <div className="p-2.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-xl mb-1.5">
+            <CheckCircle2 className="w-5 h-5" />
           </div>
-          <span className="text-2xl font-bold text-gray-900 dark:text-white">0</span>
-          <span className="text-xs text-gray-500 dark:text-gray-400">Puntos acumulados</span>
+          <span className="text-xl font-bold text-gray-900 dark:text-white">
+            {completedCount} / {totalToday}
+          </span>
+          <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+            Completadas
+          </span>
         </Card>
       </div>
 
-      {/* Task List Placeholder */}
-      <Card className="space-y-4">
-        <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
-          <h2 className="font-semibold text-gray-800 dark:text-gray-200">Tareas del Día</h2>
-          <Button size="sm" variant="outline">Ver calendario</Button>
+      {/* Loading state */}
+      {isLoading && (
+        <div className="py-8 text-center text-xs text-gray-400 flex items-center justify-center gap-2">
+          <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+          <span>Actualizando tareas de hoy...</span>
+        </div>
+      )}
+
+      {/* Section 1: Pending Tasks */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <h2 className="font-bold text-base text-gray-800 dark:text-gray-200">
+              Tareas Pendientes de Hoy
+            </h2>
+          </div>
+          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
+            {pendingCount}
+          </span>
         </div>
 
-        <div className="py-8 text-center text-gray-500 dark:text-gray-400 space-y-2">
-          <p className="text-sm">Configuración inicial lista. Las tareas aparecerán aquí.</p>
+        {pendingTasks.length > 0 ? (
+          <div className="space-y-3">
+            {pendingTasks.map((task) => (
+              <TaskCard
+                key={task.id}
+                task={task}
+                onComplete={handleOpenPhotoCapture}
+              />
+            ))}
+          </div>
+        ) : (
+          <Card className="p-8 text-center space-y-2 border-dashed border-gray-300 dark:border-gray-800">
+            <div className="w-12 h-12 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+              <CheckCheck className="w-6 h-6" />
+            </div>
+            <h3 className="font-semibold text-sm text-gray-800 dark:text-gray-200">
+              {completedCount > 0
+                ? '¡Buen trabajo! Todas las tareas completadas 🎉'
+                : 'No tienes tareas programadas para hoy'}
+            </h3>
+            <p className="text-xs text-gray-400 max-w-xs mx-auto">
+              {completedCount > 0
+                ? 'Tus evidencias fueron enviadas y están listas para revisión.'
+                : 'Disfruta tu día o consulta con tus padres si hay alguna actividad adicional.'}
+            </p>
+          </Card>
+        )}
+      </div>
+
+      {/* Section 2: Completed Tasks (at the bottom) */}
+      {completedTasks.length > 0 && (
+        <div className="space-y-3 pt-4 border-t border-gray-200 dark:border-gray-800">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <h2 className="font-bold text-base text-gray-800 dark:text-gray-200">
+                Completadas Hoy
+              </h2>
+            </div>
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+              {completedCount}
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {completedTasks.map(({ task, completion }) => (
+              <CompletedTaskItem
+                key={completion.id}
+                task={task}
+                completion={completion}
+              />
+            ))}
+          </div>
         </div>
-      </Card>
+      )}
+
+      {/* Photo Capture Modal */}
+      {currentUser && (
+        <PhotoCaptureModal
+          task={selectedTask}
+          isOpen={isPhotoModalOpen}
+          onClose={handleClosePhotoCapture}
+          userId={currentUser.id}
+        />
+      )}
     </div>
   )
 }
+
+export default HomePage
