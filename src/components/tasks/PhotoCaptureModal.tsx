@@ -1,7 +1,16 @@
-import { useState, useRef, useEffect, type FC, type ChangeEvent } from 'react'
+import { useState, useRef, useEffect, useCallback, type FC, type ChangeEvent } from 'react'
 import imageCompression from 'browser-image-compression'
 import { Card, Button } from '@/components/ui'
-import { Camera, X, RotateCcw, Check, AlertCircle } from 'lucide-react'
+import {
+  Camera,
+  X,
+  RotateCcw,
+  Check,
+  AlertCircle,
+  FlipHorizontal,
+  FolderOpen,
+  VideoOff,
+} from 'lucide-react'
 import { useTaskStore } from '@/features/tasks'
 import type { Task } from '@/types'
 
@@ -19,8 +28,19 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
   userId,
 }) => {
   const { completeTask } = useTaskStore()
+
+  // Video & Canvas references for live camera stream
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const streamRef = useRef<MediaStream | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Camera states
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment')
+  const [isCameraActive, setIsCameraActive] = useState(false)
+  const [cameraError, setCameraError] = useState<string | null>(null)
+
+  // Capture & Compression states
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [compressedBlob, setCompressedBlob] = useState<Blob | null>(null)
   const [compressedSizeKb, setCompressedSizeKb] = useState<number | null>(null)
@@ -28,9 +48,68 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Reset modal state when task changes or closes
+  // Stop camera tracks cleanly
+  const stopCameraStream = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+    }
+    setIsCameraActive(false)
+  }, [])
+
+  // Start live camera stream
+  const startCameraStream = useCallback(async (mode: 'environment' | 'user') => {
+    stopCameraStream()
+    setCameraError(null)
+    setError(null)
+
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Tu navegador o dispositivo no soporta acceso directo a cámara.')
+      }
+
+      const constraints: MediaStreamConstraints = {
+        video: {
+          facingMode: { ideal: mode },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia(constraints)
+      streamRef.current = stream
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream
+        await videoRef.current.play().catch(() => {})
+      }
+
+      setIsCameraActive(true)
+    } catch (err) {
+      console.warn('[Camera] Error al acceder a la cámara:', err)
+      setIsCameraActive(false)
+      setCameraError(
+        'No se pudo activar la cámara directamente (posiblemente falta de permisos o cámara en uso). Puedes usar el selector de archivos o galería.'
+      )
+    }
+  }, [stopCameraStream])
+
+  // Initialize camera when modal opens and preview is empty
+  useEffect(() => {
+    if (isOpen && !previewUrl) {
+      startCameraStream(facingMode)
+    }
+
+    return () => {
+      stopCameraStream()
+    }
+  }, [isOpen, previewUrl, facingMode, startCameraStream, stopCameraStream])
+
+  // Cleanup on close
   useEffect(() => {
     if (!isOpen) {
+      stopCameraStream()
       if (previewUrl) {
         URL.revokeObjectURL(previewUrl)
       }
@@ -40,27 +119,21 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
       setIsCompressing(false)
       setIsSubmitting(false)
       setError(null)
+      setCameraError(null)
     }
-  }, [isOpen])
+  }, [isOpen, previewUrl, stopCameraStream])
 
   if (!isOpen || !task) {
     return null
   }
 
-  const handleTriggerCamera = () => {
-    setError(null)
-    fileInputRef.current?.click()
-  }
-
-  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
+  // Compress Blob helper
+  const processAndCompressBlob = async (blob: Blob) => {
     setIsCompressing(true)
     setError(null)
 
     try {
-      // Configuration for mobile-optimized photos (< ~300KB, max 1024px)
+      const file = new File([blob], 'evidencia.jpg', { type: 'image/jpeg' })
       const options = {
         maxSizeMB: 0.3,
         maxWidthOrHeight: 1024,
@@ -69,26 +142,83 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
       }
 
       const compressedFile = await imageCompression(file, options)
-      const blob = new Blob([compressedFile], { type: compressedFile.type || 'image/jpeg' })
+      const finalBlob = new Blob([compressedFile], { type: 'image/jpeg' })
 
       if (previewUrl) {
         URL.revokeObjectURL(previewUrl)
       }
 
-      const newPreview = URL.createObjectURL(blob)
+      const newPreview = URL.createObjectURL(finalBlob)
       setPreviewUrl(newPreview)
-      setCompressedBlob(blob)
-      setCompressedSizeKb(Math.round(blob.size / 1024))
+      setCompressedBlob(finalBlob)
+      setCompressedSizeKb(Math.round(finalBlob.size / 1024))
+      stopCameraStream()
     } catch (err) {
-      console.error('Error compressing image:', err)
-      setError('No se pudo procesar la foto. Intenta tomarla nuevamente.')
+      console.error('Error al comprimir foto:', err)
+      setError('No se pudo procesar la foto tomada.')
     } finally {
       setIsCompressing(false)
-      // Reset input value so same photo can be retaken if needed
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ''
-      }
     }
+  }
+
+  // Capture frame directly from live video stream
+  const handleSnapPhoto = () => {
+    if (!videoRef.current || !canvasRef.current) return
+
+    const video = videoRef.current
+    const canvas = canvasRef.current
+
+    canvas.width = video.videoWidth || 640
+    canvas.height = video.videoHeight || 480
+
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    // If using front camera ('user'), flip horizontally so it's a natural mirror
+    if (facingMode === 'user') {
+      ctx.translate(canvas.width, 0)
+      ctx.scale(-1, 1)
+    }
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+
+    canvas.toBlob(
+      async (blob) => {
+        if (blob) {
+          await processAndCompressBlob(blob)
+        }
+      },
+      'image/jpeg',
+      0.9
+    )
+  }
+
+  // Fallback file input change (gallery or native picker)
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    await processAndCompressBlob(file)
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+  }
+
+  const handleToggleFacingMode = () => {
+    const nextMode = facingMode === 'environment' ? 'user' : 'environment'
+    setFacingMode(nextMode)
+    startCameraStream(nextMode)
+  }
+
+  const handleRetake = () => {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl)
+    }
+    setPreviewUrl(null)
+    setCompressedBlob(null)
+    setCompressedSizeKb(null)
+    startCameraStream(facingMode)
   }
 
   const handleConfirm = async () => {
@@ -111,8 +241,8 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <Card className="w-full max-w-lg p-6 shadow-2xl border-gray-200 dark:border-gray-800 space-y-5 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
+      <Card className="w-full max-w-lg p-5 sm:p-6 shadow-2xl border-gray-200 dark:border-gray-800 space-y-4 max-h-[95vh] overflow-y-auto bg-white dark:bg-gray-900">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
           <div>
@@ -133,7 +263,10 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
           </button>
         </div>
 
-        {/* Hidden File Input configured for native camera capture */}
+        {/* Hidden Canvas for capturing video snapshot */}
+        <canvas ref={canvasRef} className="hidden" />
+
+        {/* Hidden File Input for fallback gallery/file upload */}
         <input
           ref={fileInputRef}
           type="file"
@@ -143,68 +276,117 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
           className="hidden"
         />
 
-        {/* Camera / Preview Area */}
+        {/* CAMERA VIEWFINDER & PREVIEW AREA */}
         {!previewUrl ? (
-          <div className="flex flex-col items-center justify-center p-8 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-2xl text-center space-y-4 bg-gray-50 dark:bg-gray-900/50">
-            <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-sm">
-              <Camera className="w-8 h-8" />
-            </div>
+          <div className="space-y-3">
+            <div className="relative w-full h-72 sm:h-80 rounded-2xl overflow-hidden bg-black flex items-center justify-center border border-gray-200 dark:border-gray-800">
+              {/* Live Video Stream Viewfinder */}
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                autoPlay
+                className={`w-full h-full object-cover ${
+                  isCameraActive ? 'block' : 'hidden'
+                } ${facingMode === 'user' ? 'scale-x-[-1]' : ''}`}
+              />
 
-            <div className="space-y-1">
-              <h3 className="font-semibold text-sm text-gray-800 dark:text-gray-200">
-                Toma una foto como evidencia
-              </h3>
-              <p className="text-xs text-gray-400 max-w-xs">
-                Asegúrate de que la tarea completada sea claramente visible.
-              </p>
-            </div>
-
-            <Button
-              type="button"
-              onClick={handleTriggerCamera}
-              disabled={isCompressing}
-              className="gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 font-semibold"
-            >
-              {isCompressing ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Procesando imagen...
-                </>
-              ) : (
-                <>
-                  <Camera className="w-4 h-4" /> Abrir Cámara / Tomar Foto
-                </>
+              {/* Viewfinder Overlay Controls */}
+              {isCameraActive && (
+                <div className="absolute top-3 right-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleToggleFacingMode}
+                    className="p-2 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-md transition-all shadow-md active:scale-95"
+                    title="Alternar cámara trasera / frontal"
+                  >
+                    <FlipHorizontal className="w-4 h-4" />
+                  </button>
+                </div>
               )}
-            </Button>
+
+              {/* Camera loading or error placeholder */}
+              {!isCameraActive && (
+                <div className="flex flex-col items-center justify-center text-center p-6 space-y-3 text-gray-300">
+                  <div className="w-14 h-14 rounded-full bg-gray-800/80 flex items-center justify-center text-gray-400">
+                    <VideoOff className="w-7 h-7" />
+                  </div>
+                  <div className="space-y-1 max-w-xs">
+                    <p className="text-xs font-medium text-gray-200">
+                      {cameraError || 'Iniciando cámara...'}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => startCameraStream(facingMode)}
+                    className="text-xs gap-1.5 text-white border-gray-700 bg-gray-800 hover:bg-gray-700"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reintentar cámara
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Shutter Action & Alternative Upload */}
+            <div className="flex flex-col items-center gap-3 pt-1">
+              {isCameraActive && (
+                <button
+                  type="button"
+                  onClick={handleSnapPhoto}
+                  disabled={isCompressing}
+                  className="w-16 h-16 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-blue-500/30 ring-4 ring-blue-100 dark:ring-blue-950 transition-all"
+                  title="Tomar Foto"
+                >
+                  <Camera className="w-7 h-7" />
+                </button>
+              )}
+
+              {/* Gallery / Native File Picker Fallback */}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isCompressing}
+                className="inline-flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 py-1 transition-colors"
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+                <span>O elegir una foto desde la galería</span>
+              </button>
+            </div>
           </div>
         ) : (
-          <div className="space-y-4">
-            {/* Image Preview */}
-            <div className="relative rounded-2xl overflow-hidden bg-black/5 dark:bg-black/40 border border-gray-200 dark:border-gray-800 flex items-center justify-center max-h-72">
+          /* PREVIEW OF COMPRESSED PHOTO */
+          <div className="space-y-3">
+            <div className="relative rounded-2xl overflow-hidden bg-black border border-gray-200 dark:border-gray-800 flex items-center justify-center max-h-72 sm:max-h-80">
               <img
                 src={previewUrl}
                 alt="Vista previa de evidencia"
-                className="w-full h-full object-contain max-h-72"
+                className="w-full h-full object-contain max-h-72 sm:max-h-80"
               />
               {compressedSizeKb !== null && (
-                <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-black/70 text-white backdrop-blur-xs">
+                <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-black/75 text-white backdrop-blur-xs">
                   {compressedSizeKb} KB (optimizado)
                 </span>
               )}
             </div>
 
-            {/* Actions for retaking or submitting */}
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleTriggerCamera}
-                disabled={isSubmitting || isCompressing}
-                className="flex-1 gap-2 text-xs"
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> Volver a tomar
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleRetake}
+              disabled={isSubmitting || isCompressing}
+              className="w-full gap-2 text-xs"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Volver a tomar foto
+            </Button>
+          </div>
+        )}
+
+        {isCompressing && (
+          <div className="flex items-center justify-center gap-2 text-xs text-blue-600 dark:text-blue-400 py-1">
+            <div className="w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+            <span>Optimizando tamaño de foto...</span>
           </div>
         )}
 
