@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { format, getDay } from 'date-fns'
 import { db } from '@/db'
+import { normalizeDateString } from '@/features/sync/syncService'
 import type { Task, Completion, SyncQueueItem } from '@/types'
 
 export interface CompletedTaskEntry {
@@ -17,6 +18,12 @@ interface TaskState {
   completeTask: (taskId: string, userId: string, photoBlob: Blob) => Promise<{ success: boolean; error?: string }>
 }
 
+function isDateToday(compFecha: unknown, todayDate: string): boolean {
+  if (!compFecha || !todayDate) return false
+  const clean = normalizeDateString(compFecha)
+  return clean === todayDate || clean.startsWith(todayDate)
+}
+
 export const useTaskStore = create<TaskState>((set, get) => ({
   pendingTasks: [],
   completedTasks: [],
@@ -30,27 +37,38 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       const todayDate = format(now, 'yyyy-MM-dd')
       const currentDayOfWeek = getDay(now) // 0 = Domingo, 1 = Lunes, ..., 6 = Sábado
 
-      // Vercel Best Practice: async-parallel - Eliminate waterfalls with Promise.all
-      const [userTasks, todayCompletions] = await Promise.all([
-        db.tasks
-          .where('asignadoA')
-          .equals(userId)
-          .filter((task) => task.activo)
-          .toArray(),
-        db.completions
-          .where('userId')
-          .equals(userId)
-          .filter((comp) => comp.fecha === todayDate)
-          .toArray(),
+      // Lookup user info to support matching by either id or username
+      const user = await db.users.get(userId)
+      const username = user?.username?.toLowerCase()
+
+      // Fetch all tasks and completions in parallel
+      const [allTasks, allCompletions] = await Promise.all([
+        db.tasks.toArray(),
+        db.completions.toArray(),
       ])
 
-      // Vercel Best Practice: js-set-map-lookups - O(1) Map lookup
+      // 1. Filter tasks for this user
+      const userTasks = allTasks.filter((t) => {
+        if (!t.activo) return false
+        const asig = t.asignadoA?.toLowerCase()
+        return t.asignadoA === userId || (username && asig === username)
+      })
+
+      // 2. Filter completions for this user on today's date
+      const todayCompletions = allCompletions.filter((comp) => {
+        const compUser = comp.userId?.toLowerCase()
+        const userMatch = comp.userId === userId || (username && compUser === username)
+        const dateMatch = isDateToday(comp.fecha, todayDate)
+        return userMatch && dateMatch
+      })
+
+      // O(1) Map lookup of taskId -> completion
       const completionMap = new Map<string, Completion>()
       for (const comp of todayCompletions) {
         completionMap.set(comp.taskId, comp)
       }
 
-      // Vercel Best Practice: js-combine-iterations - Filter and partition in a single pass
+      // 3. Partition into pending and completed
       const pending: Task[] = []
       const completed: CompletedTaskEntry[] = []
 
@@ -119,7 +137,6 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         intentos: 0,
       }
 
-      // Vercel Best Practice: async-parallel - Write completion and syncQueue in parallel
       await Promise.all([
         db.completions.add(newCompletion),
         db.syncQueue.add(syncItem),

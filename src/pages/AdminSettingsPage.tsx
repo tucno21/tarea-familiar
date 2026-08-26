@@ -206,7 +206,18 @@ function doPost(e) {
 
     if (action === "getCompletions") {
       const sheet = ss.getSheetByName("Completions");
-      const completions = sheetToObjects(sheet);
+      const completions = sheetToObjects(sheet).map(c => {
+        let f = c.fecha;
+        if (f instanceof Date) {
+          f = Utilities.formatDate(f, Session.getScriptTimeZone() || "GMT", "yyyy-MM-dd");
+        } else if (typeof f === "string" && f.includes("T")) {
+          f = f.split("T")[0];
+        }
+        return {
+          ...c,
+          fecha: String(f || "")
+        };
+      });
       return jsonResponse({ success: true, data: completions });
     }
 

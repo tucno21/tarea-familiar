@@ -1,6 +1,9 @@
 import { create } from 'zustand'
 import { db } from '@/db'
 import { runFullSync } from './syncService'
+import { useAuthStore } from '@/features/auth'
+import { useTaskStore } from '@/features/tasks'
+import { useAdminStore } from '@/features/admin'
 
 interface SyncState {
   isSyncing: boolean
@@ -52,6 +55,19 @@ export const useSyncStore = create<SyncState>((set, get) => ({
     try {
       const result = await runFullSync()
       const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+      // Auto-refresh active stores so the UI immediately reflects remote changes
+      const currentUser = useAuthStore.getState().currentUser
+      if (currentUser?.id) {
+        if (currentUser.role === 'hijo') {
+          useTaskStore.getState().loadTodayTasks(currentUser.id)
+        } else if (currentUser.role === 'admin') {
+          useAdminStore.getState().loadTasks()
+          useAdminStore.getState().loadPendingCompletions()
+          useAdminStore.getState().loadAllCompletions()
+          useAdminStore.getState().loadUsers()
+        }
+      }
 
       set({
         isSyncing: false,

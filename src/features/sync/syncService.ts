@@ -20,6 +20,32 @@ export function blobToBase64(blob: Blob): Promise<string> {
 }
 
 /**
+ * Normaliza cualquier formato de fecha proveniente de Google Sheets o JSON a 'YYYY-MM-DD'.
+ */
+export function normalizeDateString(dateVal: unknown): string {
+  if (!dateVal) return ''
+  const str = String(dateVal).trim()
+  if (str.includes('T')) return str.split('T')[0]
+
+  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (isoMatch) {
+    return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`
+  }
+
+  try {
+    const d = new Date(str)
+    if (!isNaN(d.getTime())) {
+      const yyyy = d.getFullYear()
+      const mm = String(d.getMonth() + 1).padStart(2, '0')
+      const dd = String(d.getDate()).padStart(2, '0')
+      return `${yyyy}-${mm}-${dd}`
+    }
+  } catch {}
+
+  return str
+}
+
+/**
  * Sincroniza los usuarios creados, editados o eliminados hacia Google Apps Script.
  */
 export async function syncUsers(): Promise<{ synced: number; failed: number }> {
@@ -103,7 +129,7 @@ export async function syncCompletions(): Promise<{ synced: number; failed: numbe
         completionId: completion.id,
         taskId: completion.taskId,
         userId: completion.userId,
-        fecha: completion.fecha,
+        fecha: normalizeDateString(completion.fecha),
         horaCompletado: completion.horaCompletado,
         fotoBase64,
       })
@@ -136,7 +162,7 @@ export async function syncCompletions(): Promise<{ synced: number; failed: numbe
 }
 
 /**
- * Sincroniza las tareas creadas o modificadas por el Administrador.
+ * Sincroniza las tareas creadas o modificadas por el Administrador hacia Google Apps Script.
  */
 export async function syncTasks(): Promise<{ synced: number; failed: number }> {
   let synced = 0
@@ -173,37 +199,6 @@ export async function syncTasks(): Promise<{ synced: number; failed: number }> {
         error: err instanceof Error ? err.message : 'Error de sincronización',
       })
     }
-  }
-
-  // Double check: if local has tasks not yet present in remote, push them
-  try {
-    const remoteResp = await postToScript<Task[]>('getTasks')
-    if (remoteResp.success && Array.isArray(remoteResp.data)) {
-      const remoteIds = new Set(remoteResp.data.map((t) => t.id))
-      const localTasks = await db.tasks.toArray()
-
-      for (const localTask of localTasks) {
-        if (!remoteIds.has(localTask.id)) {
-          const payload = {
-            id: localTask.id,
-            titulo: localTask.titulo,
-            descripcion: localTask.descripcion || '',
-            frecuencia: localTask.frecuencia,
-            diasSemana: localTask.diasSemana,
-            asignadoA: localTask.asignadoA,
-            activo: localTask.activo,
-            createdAt: localTask.createdAt,
-            updatedAt: localTask.updatedAt,
-          }
-          const createResp = await postToScript('createTask', payload)
-          if (createResp.success) {
-            synced++
-          }
-        }
-      }
-    }
-  } catch (err) {
-    console.warn('[Sync] Error al cotejar tareas locales con remotas:', err)
   }
 
   return { synced, failed }
@@ -266,7 +261,7 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
   try {
     // 1. Pull Users
     const usersResp = await postToScript<User[]>('getUsers')
-    if (usersResp.success && Array.isArray(usersResp.data)) {
+    if (usersResp.success && Array.isArray(usersResp.data) && usersResp.data.length > 0) {
       for (const remoteUser of usersResp.data) {
         if (remoteUser && remoteUser.id && remoteUser.username) {
           let pHash = String(remoteUser.passwordHash || '').trim()
@@ -288,15 +283,14 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
     // 2. Pull Tasks
     const tasksResp = await postToScript<Task[]>('getTasks')
     if (tasksResp.success && Array.isArray(tasksResp.data)) {
-      for (const remoteTask of tasksResp.data) {
-        if (remoteTask && remoteTask.id) {
-          const local = await db.tasks.get(remoteTask.id)
-          if (
-            !local ||
-            !local.updatedAt ||
-            (remoteTask.updatedAt && new Date(remoteTask.updatedAt) > new Date(local.updatedAt))
-          ) {
-            await db.tasks.put(remoteTask)
+      if (tasksResp.data.length > 0) {
+        // If remote has tasks, ensure local mirrors remote tasks
+        for (const remoteTask of tasksResp.data) {
+          if (remoteTask && remoteTask.id) {
+            await db.tasks.put({
+              ...remoteTask,
+              activo: remoteTask.activo === true || String(remoteTask.activo).toLowerCase() === 'true',
+            })
           }
         }
       }
@@ -307,15 +301,19 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
     if (completionsResp.success && Array.isArray(completionsResp.data)) {
       for (const remoteComp of completionsResp.data) {
         if (remoteComp && remoteComp.id) {
+          const cleanFecha = normalizeDateString(remoteComp.fecha)
           const local = await db.completions.get(remoteComp.id)
+
           if (!local) {
             await db.completions.put({
               ...remoteComp,
+              fecha: cleanFecha,
               sincronizado: true,
             })
           } else {
-            // Update status and remote photo URL if local has changed
+            // Update status, comments, and remote photo URL from Google Sheets
             await db.completions.update(remoteComp.id, {
+              fecha: cleanFecha || local.fecha,
               estado: remoteComp.estado || local.estado,
               fotoRemotaUrl: remoteComp.fotoRemotaUrl || local.fotoRemotaUrl,
               comentarioAdmin: remoteComp.comentarioAdmin || local.comentarioAdmin,
