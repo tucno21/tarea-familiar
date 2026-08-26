@@ -1,7 +1,7 @@
-import { useState, type FC, type FormEvent } from 'react'
+import { useState, useEffect, type FC, type FormEvent } from 'react'
 import { useNavigate, Navigate } from 'react-router-dom'
 import { Card, Button, Input } from '@/components/ui'
-import { CheckCircle2, LogIn, AlertCircle } from 'lucide-react'
+import { CheckCircle2, LogIn, AlertCircle, Sun, Moon } from 'lucide-react'
 import { useAuthStore } from '@/features/auth'
 
 export const LoginPage: FC = () => {
@@ -12,6 +12,26 @@ export const LoginPage: FC = () => {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const [isDark, setIsDark] = useState(() => {
+    const saved = localStorage.getItem('family_tasks_theme')
+    if (saved) return saved === 'dark'
+    return document.documentElement.classList.contains('dark')
+  })
+
+  useEffect(() => {
+    if (isDark) {
+      document.documentElement.classList.add('dark')
+      localStorage.setItem('family_tasks_theme', 'dark')
+    } else {
+      document.documentElement.classList.remove('dark')
+      localStorage.setItem('family_tasks_theme', 'light')
+    }
+  }, [isDark])
+
+  const toggleDarkMode = () => {
+    setIsDark((prev) => !prev)
+  }
 
   // Redirect if already logged in
   if (isAuthenticated && currentUser) {
@@ -43,7 +63,19 @@ export const LoginPage: FC = () => {
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+    <div className="relative min-h-screen w-full flex items-center justify-center p-4 bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 transition-colors">
+      {/* Top-Right Theme Toggle */}
+      <div className="absolute top-4 right-4">
+        <button
+          onClick={toggleDarkMode}
+          className="p-2.5 rounded-xl text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-800 dark:text-gray-400 transition-colors"
+          title="Alternar tema oscuro"
+          aria-label="Alternar tema oscuro"
+        >
+          {isDark ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-gray-600" />}
+        </button>
+      </div>
+
       <div className="w-full max-w-md space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-2">

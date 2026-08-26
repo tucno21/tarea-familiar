@@ -23,7 +23,21 @@ import { ToastContainer, InstallPrompt, useToast } from '@/components/ui'
 import { cn } from '@/lib/utils'
 
 export const AppShell: FC = () => {
-  const [isDark, setIsDark] = useState(false)
+  const [isDark, setIsDark] = useState(() => {
+    const saved = localStorage.getItem('family_tasks_theme')
+    if (saved) return saved === 'dark'
+    return document.documentElement.classList.contains('dark')
+  })
+
+  useEffect(() => {
+    if (isDark) {
+      document.documentElement.classList.add('dark')
+      localStorage.setItem('family_tasks_theme', 'dark')
+    } else {
+      document.documentElement.classList.remove('dark')
+      localStorage.setItem('family_tasks_theme', 'light')
+    }
+  }, [isDark])
   const { currentUser, logout } = useAuthStore()
   const { isSyncing, pendingCount, isOnline, setOnline, syncNow, updatePendingCount } =
     useSyncStore()
@@ -69,8 +83,7 @@ export const AppShell: FC = () => {
   }
 
   const toggleDarkMode = () => {
-    setIsDark(!isDark)
-    document.documentElement.classList.toggle('dark')
+    setIsDark((prev) => !prev)
   }
 
   const handleLogout = () => {
