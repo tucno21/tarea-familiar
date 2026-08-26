@@ -15,25 +15,17 @@ export async function hashPassword(password: string): Promise<string> {
 
 /**
  * =========================================================================================
- * NOTA SOBRE EL SEED DE USUARIOS Y TAREAS:
- * -----------------------------------------------------------------------------------------
- * En entorno de producción, la lista oficial de usuarios y tareas debería venir
- * sincronizada desde la hoja de cálculo de Google Sheets la primera vez que el
- * dispositivo disponga de conexión a internet.
- *
- * Esta función `seedInitialUsers` actúa estrictamente como mecanismo de fallback y configuración
- * inicial para que la aplicación sea 100% utilizable y permita el inicio de sesión offline
- * desde el primer arranque, incluso si el dispositivo nunca se ha conectado a internet.
+ * SEED DE USUARIOS Y AUTO-REPARACIÓN DE HASHES
  * =========================================================================================
  */
 export async function seedInitialUsers(): Promise<void> {
+  const [adminHash, hijoHash] = await Promise.all([
+    hashPassword('admin123'),
+    hashPassword('hijo123'),
+  ])
+
   const userCount = await db.users.count()
   if (userCount === 0) {
-    const [adminHash, hijoHash] = await Promise.all([
-      hashPassword('admin123'),
-      hashPassword('hijo123'),
-    ])
-
     const initialUsers: User[] = [
       {
         id: 'user-admin-papa',
@@ -54,6 +46,29 @@ export async function seedInitialUsers(): Promise<void> {
     ]
 
     await db.users.bulkAdd(initialUsers)
+  } else {
+    // Auto-repair known legacy hashes or plaintext passwords in existing DB
+    const users = await db.users.toArray()
+    for (const u of users) {
+      const uname = u.username?.toLowerCase()
+      if (uname === 'papa') {
+        if (
+          !u.passwordHash ||
+          u.passwordHash === 'admin123' ||
+          u.passwordHash.includes('512a208ab9e5')
+        ) {
+          await db.users.update(u.id, { passwordHash: adminHash })
+        }
+      } else if (uname === 'hijo1') {
+        if (
+          !u.passwordHash ||
+          u.passwordHash === 'hijo123' ||
+          u.passwordHash.includes('9f29ee44249a')
+        ) {
+          await db.users.update(u.id, { passwordHash: hijoHash })
+        }
+      }
+    }
   }
 
   // Seed sample initial tasks for hijo1 if none exist

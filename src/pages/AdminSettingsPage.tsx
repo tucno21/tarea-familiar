@@ -68,7 +68,7 @@ function setupInitialSheets() {
     sheetUsers.appendRow([
       "user-admin-papa",
       "papa",
-      "512a208ab9e5c54d31061958b4b198114f4e2417e2fa28d54d92a4066928e080", // admin123 (SHA-256)
+      "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9", // admin123 (SHA-256)
       "admin",
       "Papá",
       "#3b82f6"
@@ -76,7 +76,7 @@ function setupInitialSheets() {
     sheetUsers.appendRow([
       "user-hijo-1",
       "hijo1",
-      "9f29ee44249a5b6c2c31e649e7b233a0b5f136b69b5103eb0862024db57e4e1a", // hijo123 (SHA-256)
+      "b936224745a345b0e36811fae9599d0b88ad4a3edcbdd2a4079f88cbad825f25", // hijo123 (SHA-256)
       "hijo",
       "Hijo 1",
       "#10b981"
@@ -114,7 +114,18 @@ function doPost(e) {
 
     if (action === "getUsers") {
       const sheet = ss.getSheetByName("Usuarios");
-      const users = sheetToObjects(sheet);
+      const users = sheetToObjects(sheet).map(u => {
+        let pHash = String(u.passwordHash || "").trim();
+        // Si el password en la hoja está en texto plano, lo hashea automáticamente a SHA-256
+        if (pHash && (pHash.length !== 64 || !/^[0-9a-fA-F]{64}$/.test(pHash))) {
+          pHash = hashSha256(pHash);
+        }
+        return {
+          ...u,
+          username: String(u.username || "").trim().toLowerCase(),
+          passwordHash: pHash
+        };
+      });
       return jsonResponse({ success: true, data: users });
     }
 
@@ -269,6 +280,15 @@ function updateRowById(sheet, id, updates) {
       break;
     }
   }
+}
+
+function hashSha256(str) {
+  const rawHash = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(str),
+    Utilities.Charset.UTF_8
+  );
+  return rawHash.map(b => (b < 0 ? b + 256 : b).toString(16).padStart(2, '0')).join('');
 }
 
 function jsonResponse(obj) {

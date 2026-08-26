@@ -1,4 +1,4 @@
-import { db } from '@/db'
+import { db, hashPassword } from '@/db'
 import { postToScript, getAppsScriptUrl } from '@/lib/apiClient'
 import type { Task, Completion, User } from '@/types'
 
@@ -190,8 +190,19 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
     const usersResp = await postToScript<User[]>('getUsers')
     if (usersResp.success && Array.isArray(usersResp.data)) {
       for (const remoteUser of usersResp.data) {
-        if (remoteUser && remoteUser.id) {
-          await db.users.put(remoteUser)
+        if (remoteUser && remoteUser.id && remoteUser.username) {
+          let pHash = String(remoteUser.passwordHash || '').trim()
+
+          // If typed plaintext in sheet (not a 64-char hex SHA-256), auto-hash it
+          if (pHash && (pHash.length !== 64 || !/^[0-9a-fA-F]{64}$/.test(pHash))) {
+            pHash = await hashPassword(pHash)
+          }
+
+          await db.users.put({
+            ...remoteUser,
+            username: remoteUser.username.trim().toLowerCase(),
+            passwordHash: pHash,
+          })
         }
       }
     }
