@@ -1,5 +1,5 @@
 import { useState, useEffect, memo, type FC } from 'react'
-import { Card, Button } from '@/components/ui'
+import { Card } from '@/components/ui'
 import {
   Camera,
   Calendar,
@@ -72,7 +72,7 @@ export const TaskCard: FC<TaskCardProps> = memo(({ task, completion, onComplete 
   return (
     <>
       <Card
-        className={`transition-all shadow-xs space-y-3 p-4 sm:p-5 ${
+        className={`transition-all shadow-xs p-3.5 sm:p-4 space-y-2.5 ${
           isCompleted
             ? isRejected
               ? 'bg-red-50/20 dark:bg-red-950/10 border-red-200/70 dark:border-red-900/50'
@@ -80,44 +80,43 @@ export const TaskCard: FC<TaskCardProps> = memo(({ task, completion, onComplete 
             : 'bg-white dark:bg-gray-900 border-gray-200/90 dark:border-gray-800/90 hover:border-blue-300 dark:hover:border-blue-900/60'
         }`}
       >
-        {/* Main Row: Status Icon + Title & Details + Right Thumbnail / Frequency */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0 flex-1">
-            {/* Left Status Icon Indicator */}
-            <div className="pt-0.5 shrink-0">
+        {/* Symmetrical Single-Row Layout: Left Icon + Center Info + Right Action/Thumbnail */}
+        <div className="flex items-center justify-between gap-3">
+          {/* Left + Center Area */}
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            {/* Left Status Indicator */}
+            <div className="shrink-0">
               {isCompleted ? (
                 isRejected ? (
-                  <div className="w-7 h-7 rounded-xl bg-red-100 dark:bg-red-950/60 text-red-600 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-xl bg-red-100 dark:bg-red-950/60 text-red-600 flex items-center justify-center">
                     <XCircle className="w-4.5 h-4.5" />
                   </div>
                 ) : (
-                  <div className="w-7 h-7 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center">
                     <CheckCircle2 className="w-4.5 h-4.5" />
                   </div>
                 )
               ) : (
-                <div className="w-7 h-7 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center">
                   <Sparkles className="w-4 h-4" />
                 </div>
               )}
             </div>
 
-            {/* Title & Description */}
-            <div className="min-w-0 space-y-1 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3
-                  className={`font-bold text-sm sm:text-base leading-snug ${
-                    isCompleted
-                      ? 'text-gray-700 dark:text-gray-300 line-through opacity-80'
-                      : 'text-gray-900 dark:text-white'
-                  }`}
-                >
-                  {task.titulo}
-                </h3>
-              </div>
+            {/* Center Content: Title, Description & Badge */}
+            <div className="min-w-0 space-y-0.5 flex-1">
+              <h3
+                className={`font-bold text-sm sm:text-base leading-tight truncate ${
+                  isCompleted
+                    ? 'text-gray-700 dark:text-gray-300'
+                    : 'text-gray-900 dark:text-white'
+                }`}
+              >
+                {task.titulo}
+              </h3>
 
               {task.descripcion ? (
-                <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed">
+                <p className="text-xs text-gray-500 dark:text-gray-400 truncate leading-normal">
                   {task.descripcion}
                 </p>
               ) : null}
@@ -139,15 +138,44 @@ export const TaskCard: FC<TaskCardProps> = memo(({ task, completion, onComplete 
                       · {completion.horaCompletado}
                     </span>
                   </span>
-                ) : null}
+                ) : (
+                  <span className="text-[11px] font-medium text-blue-600 dark:text-blue-400">
+                    Pendiente por hacer
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Right Area: Thumbnail if completed */}
-          {isCompleted && (
-            <div className="shrink-0">
-              {photoUrl ? (
+          {/* Right Action / Thumbnail Area (Exact same 48px square container for all cards) */}
+          <div className="shrink-0">
+            {!isCompleted ? (
+              /* PENDING TASK: Sleek Camera Action Button */
+              <button
+                type="button"
+                onClick={() => onComplete(task)}
+                className="w-12 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white flex flex-col items-center justify-center shadow-xs transition-all ring-2 ring-emerald-500/20"
+                title="Tomar foto de evidencia"
+                aria-label="Tomar foto de evidencia"
+              >
+                <Camera className="w-5 h-5" />
+                <span className="text-[9px] font-bold mt-0.5 leading-none">Foto</span>
+              </button>
+            ) : isRejected ? (
+              /* REJECTED TASK: Thumbnail with Retry Overlay */
+              <button
+                type="button"
+                onClick={() => onComplete(task)}
+                className="relative w-12 h-12 rounded-xl overflow-hidden border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950 text-red-600 flex flex-col items-center justify-center active:scale-95 transition-all shadow-xs"
+                title="Volver a tomar foto de evidencia"
+                aria-label="Volver a tomar foto de evidencia"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span className="text-[9px] font-bold mt-0.5 leading-none">Rehacer</span>
+              </button>
+            ) : (
+              /* COMPLETED / APPROVED / IN REVIEW TASK: Photo Thumbnail */
+              photoUrl ? (
                 <button
                   type="button"
                   onClick={() => setShowFullPhoto(true)}
@@ -159,7 +187,7 @@ export const TaskCard: FC<TaskCardProps> = memo(({ task, completion, onComplete 
                     alt={task.titulo}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                   />
-                  <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                  <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs">
                     🔍
                   </div>
                 </button>
@@ -167,37 +195,16 @@ export const TaskCard: FC<TaskCardProps> = memo(({ task, completion, onComplete 
                 <div className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-400">
                   <ImageIcon className="w-5 h-5" />
                 </div>
-              )}
-            </div>
-          )}
+              )
+            )}
+          </div>
         </div>
 
-        {/* Rejected Feedback Note */}
+        {/* Rejected Feedback Note (Only shown when rejected) */}
         {isRejected && completion?.comentarioAdmin ? (
-          <div className="p-2.5 rounded-xl bg-red-50/80 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-xs text-red-700 dark:text-red-300 space-y-1">
-            <span className="font-bold block">Comentario de Papá:</span>
+          <div className="p-2.5 rounded-xl bg-red-50/80 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-xs text-red-700 dark:text-red-300 space-y-0.5">
+            <span className="font-bold block text-[11px]">Comentario de Papá:</span>
             <p>{completion.comentarioAdmin}</p>
-          </div>
-        ) : null}
-
-        {/* Action Button: Visible for Pending tasks or Rejected tasks (to re-take) */}
-        {!isCompleted ? (
-          <div className="pt-2 border-t border-gray-100 dark:border-gray-800/60 flex justify-end">
-            <Button
-              onClick={() => onComplete(task)}
-              className="w-full sm:w-auto gap-2 py-2 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 focus:ring-emerald-500 shadow-xs"
-            >
-              <Camera className="w-4 h-4" /> Tomar Foto de Evidencia
-            </Button>
-          </div>
-        ) : isRejected ? (
-          <div className="pt-2 border-t border-red-100 dark:border-red-900/40 flex justify-end">
-            <Button
-              onClick={() => onComplete(task)}
-              className="w-full sm:w-auto gap-2 py-1.5 px-3.5 text-xs font-bold bg-red-600 hover:bg-red-700 active:bg-red-800 focus:ring-red-500 shadow-xs"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Volver a tomar evidencia
-            </Button>
           </div>
         ) : null}
       </Card>
