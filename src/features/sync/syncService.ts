@@ -128,6 +128,37 @@ export async function syncTasks(): Promise<{ synced: number; failed: number }> {
     }
   }
 
+  // Double check: if local has tasks not yet present in remote, push them
+  try {
+    const remoteResp = await postToScript<Task[]>('getTasks')
+    if (remoteResp.success && Array.isArray(remoteResp.data)) {
+      const remoteIds = new Set(remoteResp.data.map((t) => t.id))
+      const localTasks = await db.tasks.toArray()
+
+      for (const localTask of localTasks) {
+        if (!remoteIds.has(localTask.id)) {
+          const payload = {
+            id: localTask.id,
+            titulo: localTask.titulo,
+            descripcion: localTask.descripcion || '',
+            frecuencia: localTask.frecuencia,
+            diasSemana: localTask.diasSemana,
+            asignadoA: localTask.asignadoA,
+            activo: localTask.activo,
+            createdAt: localTask.createdAt,
+            updatedAt: localTask.updatedAt,
+          }
+          const createResp = await postToScript('createTask', payload)
+          if (createResp.success) {
+            synced++
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[Sync] Error al cotejar tareas locales con remotas:', err)
+  }
+
   return { synced, failed }
 }
 

@@ -84,9 +84,35 @@ function setupInitialSheets() {
   }
 
   // 2. Pestaña Tareas
-  getOrCreateSheet(ss, "Tareas", [
+  const sheetTasks = getOrCreateSheet(ss, "Tareas", [
     "id", "titulo", "descripcion", "frecuencia", "diasSemana", "asignadoA", "activo", "createdAt", "updatedAt"
   ], "#1e293b");
+
+  if (sheetTasks.getLastRow() <= 1) {
+    const nowStr = new Date().toISOString();
+    sheetTasks.appendRow([
+      "task-tender-cama",
+      "Tender la cama",
+      "Dejar la cama ordenada y las sábanas bien estiradas.",
+      "diaria",
+      "",
+      "user-hijo-1",
+      true,
+      nowStr,
+      nowStr
+    ]);
+    sheetTasks.appendRow([
+      "task-deberes-escolares",
+      "Hacer tareas escolares",
+      "Completar los deberes escolares del día y alistar la mochila.",
+      "diaria",
+      "",
+      "user-hijo-1",
+      true,
+      nowStr,
+      nowStr
+    ]);
+  }
 
   // 3. Pestaña Completions
   getOrCreateSheet(ss, "Completions", [

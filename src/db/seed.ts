@@ -99,5 +99,15 @@ export async function seedInitialUsers(): Promise<void> {
     ]
 
     await db.tasks.bulkAdd(sampleTasks)
+
+    // Enqueue initial tasks to syncQueue so they get pushed to Google Sheets automatically
+    for (const task of sampleTasks) {
+      await db.syncQueue.put({
+        id: `sync-task-seed-${task.id}`,
+        tipo: 'task',
+        payload: { action: 'create', task },
+        intentos: 0,
+      })
+    }
   }
 }
