@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   RotateCcw,
   Sparkles,
+  Check,
   X,
 } from 'lucide-react'
 import { formatTimeOnly } from '@/lib/utils'
@@ -151,17 +152,31 @@ export const TaskCard: FC<TaskCardProps> = memo(({ task, completion, onComplete 
           {/* Right Action / Thumbnail Area (Exact same 48px square container for all cards) */}
           <div className="shrink-0">
             {!isCompleted ? (
-              /* PENDING TASK: Sleek Camera Action Button */
-              <button
-                type="button"
-                onClick={() => onComplete(task)}
-                className="w-12 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white flex flex-col items-center justify-center shadow-xs transition-all ring-2 ring-emerald-500/20"
-                title="Tomar foto de evidencia"
-                aria-label="Tomar foto de evidencia"
-              >
-                <Camera className="w-5 h-5" />
-                <span className="text-[9px] font-bold mt-0.5 leading-none">Foto</span>
-              </button>
+              task.requiereFoto === false ? (
+                /* PENDING NO-PHOTO TASK: Instant Complete Button */
+                <button
+                  type="button"
+                  onClick={() => onComplete(task)}
+                  className="w-12 h-12 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white flex flex-col items-center justify-center shadow-xs transition-all ring-2 ring-blue-500/20"
+                  title="Marcar como completada"
+                  aria-label="Marcar como completada"
+                >
+                  <Check className="w-5 h-5" />
+                  <span className="text-[9px] font-bold mt-0.5 leading-none">Listo</span>
+                </button>
+              ) : (
+                /* PENDING PHOTO TASK: Camera Action Button */
+                <button
+                  type="button"
+                  onClick={() => onComplete(task)}
+                  className="w-12 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white flex flex-col items-center justify-center shadow-xs transition-all ring-2 ring-emerald-500/20"
+                  title="Tomar foto de evidencia"
+                  aria-label="Tomar foto de evidencia"
+                >
+                  <Camera className="w-5 h-5" />
+                  <span className="text-[9px] font-bold mt-0.5 leading-none">Foto</span>
+                </button>
+              )
             ) : isRejected ? (
               /* REJECTED TASK: Thumbnail with Retry Overlay */
               <button

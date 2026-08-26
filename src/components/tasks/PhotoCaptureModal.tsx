@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, type FC, type ChangeEvent } from 'react'
+import { useState, useRef, useEffect, useCallback, type FC } from 'react'
 import { Card, Button } from '@/components/ui'
 import {
   Camera,
@@ -7,7 +7,6 @@ import {
   Check,
   AlertCircle,
   FlipHorizontal,
-  FolderOpen,
   VideoOff,
 } from 'lucide-react'
 import { useTaskStore } from '@/features/tasks'
@@ -32,7 +31,6 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Camera states
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment')
@@ -64,7 +62,7 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
 
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('Tu navegador o dispositivo no soporta acceso directo a cámara.')
+        throw new Error('Tu navegador o dispositivo no permite acceso directo a la cámara.')
       }
 
       const constraints: MediaStreamConstraints = {
@@ -89,7 +87,7 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
       console.warn('[Camera] Error al acceder a la cámara:', err)
       setIsCameraActive(false)
       setCameraError(
-        'No se pudo activar la cámara directamente (posiblemente falta de permisos o cámara en uso). Puedes usar el selector de archivos o galería.'
+        'No se pudo activar la cámara. Por favor asegúrate de otorgar permisos de cámara en tu navegador.'
       )
     }
   }, [stopCameraStream])
@@ -193,18 +191,6 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
     )
   }
 
-  // Fallback file input change (gallery or native picker)
-  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    await processAndCompressBlob(file)
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
-    }
-  }
-
   const handleToggleFacingMode = () => {
     const nextMode = facingMode === 'environment' ? 'user' : 'environment'
     setFacingMode(nextMode)
@@ -223,7 +209,7 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
 
   const handleConfirm = async () => {
     if (!compressedBlob) {
-      setError('Por favor toma una foto de la evidencia')
+      setError('Por favor toma una foto de la evidencia en vivo')
       return
     }
 
@@ -242,14 +228,14 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
-      <Card className="w-full max-w-lg p-5 sm:p-6 shadow-2xl border-gray-200 dark:border-gray-800 space-y-4 max-h-[95vh] overflow-y-auto bg-white dark:bg-gray-900">
+      <Card className="w-full max-w-lg p-4 sm:p-6 shadow-2xl border-gray-200 dark:border-gray-800 space-y-4 max-h-[95vh] overflow-y-auto bg-white dark:bg-gray-900">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-              Evidencia de Tarea
+              Foto en Vivo de Evidencia
             </span>
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white leading-tight">
+            <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white leading-tight">
               {task.titulo}
             </h2>
           </div>
@@ -265,16 +251,6 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
 
         {/* Hidden Canvas for capturing video snapshot */}
         <canvas ref={canvasRef} className="hidden" />
-
-        {/* Hidden File Input for fallback gallery/file upload */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={handleFileChange}
-          className="hidden"
-        />
 
         {/* CAMERA VIEWFINDER & PREVIEW AREA */}
         {!previewUrl ? (
@@ -313,7 +289,7 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
                   </div>
                   <div className="space-y-1 max-w-xs">
                     <p className="text-xs font-medium text-gray-200">
-                      {cameraError || 'Iniciando cámara...'}
+                      {cameraError || 'Iniciando cámara en vivo...'}
                     </p>
                   </div>
                   <Button
@@ -329,30 +305,22 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
               )}
             </div>
 
-            {/* Shutter Action & Alternative Upload */}
-            <div className="flex flex-col items-center gap-3 pt-1">
+            {/* Shutter Action Only (No gallery uploads allowed) */}
+            <div className="flex flex-col items-center gap-2 pt-1">
               {isCameraActive && (
                 <button
                   type="button"
                   onClick={handleSnapPhoto}
                   disabled={isCompressing}
                   className="w-16 h-16 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-blue-500/30 ring-4 ring-blue-100 dark:ring-blue-950 transition-all"
-                  title="Tomar Foto"
+                  title="Tomar Foto en Vivo"
                 >
                   <Camera className="w-7 h-7" />
                 </button>
               )}
-
-              {/* Gallery / Native File Picker Fallback */}
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isCompressing}
-                className="inline-flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 py-1 transition-colors"
-              >
-                <FolderOpen className="w-3.5 h-3.5" />
-                <span>O elegir una foto desde la galería</span>
-              </button>
+              <span className="text-[11px] text-gray-400 font-medium">
+                Captura en vivo con la cámara
+              </span>
             </div>
           </div>
         ) : (
@@ -386,7 +354,7 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
         {isCompressing && (
           <div className="flex items-center justify-center gap-2 text-xs text-blue-600 dark:text-blue-400 py-1">
             <div className="w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-            <span>Optimizando tamaño de foto...</span>
+            <span>Optimizando foto...</span>
           </div>
         )}
 

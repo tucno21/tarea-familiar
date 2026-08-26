@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { format, getDay } from 'date-fns'
 import { db } from '@/db'
 import { normalizeDateString } from '@/features/sync/syncService'
-import type { Task, Completion, SyncQueueItem } from '@/types'
+import type { Task, Completion, CompletionStatus, SyncQueueItem } from '@/types'
 
 export interface CompletedTaskEntry {
   task: Task
@@ -15,7 +15,7 @@ interface TaskState {
   isLoading: boolean
   error: string | null
   loadTodayTasks: (userId: string) => Promise<void>
-  completeTask: (taskId: string, userId: string, photoBlob: Blob) => Promise<{ success: boolean; error?: string }>
+  completeTask: (taskId: string, userId: string, photoBlob?: Blob) => Promise<{ success: boolean; error?: string }>
 }
 
 function isDateToday(compFecha: unknown, todayDate: string): boolean {
@@ -103,12 +103,16 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     }
   },
 
-  completeTask: async (taskId: string, userId: string, photoBlob: Blob) => {
+  completeTask: async (taskId: string, userId: string, photoBlob?: Blob) => {
     try {
       const now = new Date()
       const fecha = format(now, 'yyyy-MM-dd')
       const horaCompletado = format(now, 'HH:mm:ss')
       const completionId = `comp-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`
+
+      const task = await db.tasks.get(taskId)
+      const hasPhoto = Boolean(photoBlob)
+      const estado: CompletionStatus = !hasPhoto && task?.requiereFoto === false ? 'aprobado' : 'pendiente_revision'
 
       // 1. Create Completion in Dexie IndexedDB
       const newCompletion: Completion = {
@@ -118,7 +122,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         fecha,
         horaCompletado,
         fotoLocalBlob: photoBlob,
-        estado: 'pendiente_revision',
+        estado,
         sincronizado: false,
         createdAt: now.toISOString(),
       }

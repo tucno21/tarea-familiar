@@ -63,6 +63,7 @@ interface AdminState {
     frecuencia: Frequency
     diasSemana?: number[]
     asignadoA: string
+    requiereFoto?: boolean
   }) => Promise<{ success: boolean; taskId?: string; error?: string }>
   updateTask: (
     id: string,
@@ -361,6 +362,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         diasSemana: data.frecuencia === 'dias_especificos' ? data.diasSemana : undefined,
         asignadoA: data.asignadoA,
         activo: true,
+        requiereFoto: data.requiereFoto !== false,
         createdAt: now,
         updatedAt: now,
       }

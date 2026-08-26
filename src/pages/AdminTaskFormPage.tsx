@@ -19,6 +19,7 @@ export const AdminTaskFormPage: FC = () => {
   const [frecuencia, setFrecuencia] = useState<Frequency>('diaria')
   const [diasSemana, setDiasSemana] = useState<number[]>([1, 2, 3, 4, 5]) // Default Mon-Fri
   const [asignadoA, setAsignadoA] = useState<string>('')
+  const [requiereFoto, setRequiereFoto] = useState(true)
 
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -40,6 +41,7 @@ export const AdminTaskFormPage: FC = () => {
           setDiasSemana(existing.diasSemana)
         }
         setAsignadoA(existing.asignadoA)
+        setRequiereFoto(existing.requiereFoto !== false)
       }
     }
   }, [isEditing, taskId, tasks])
@@ -89,6 +91,7 @@ export const AdminTaskFormPage: FC = () => {
           frecuencia,
           diasSemana: frecuencia === 'dias_especificos' ? diasSemana : undefined,
           asignadoA,
+          requiereFoto,
         })
 
         if (!result.success) {
@@ -103,6 +106,7 @@ export const AdminTaskFormPage: FC = () => {
           frecuencia,
           diasSemana: frecuencia === 'dias_especificos' ? diasSemana : undefined,
           asignadoA,
+          requiereFoto,
         })
 
         if (!result.success) {
@@ -268,6 +272,36 @@ export const AdminTaskFormPage: FC = () => {
               </div>
             </div>
           )}
+
+          {/* Requiere Foto Toggle */}
+          <div className="flex items-center justify-between p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40">
+            <div className="space-y-0.5 pr-3">
+              <label className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white block">
+                📷 Requiere foto de evidencia
+              </label>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                {requiereFoto
+                  ? 'El hijo debe tomar una foto en vivo con la cámara para completar la tarea.'
+                  : 'El hijo podrá marcar la tarea como hecha con un solo toque (sin abrir la cámara).'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={requiereFoto}
+              onClick={() => setRequiereFoto((prev) => !prev)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                requiereFoto ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-700'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                  requiereFoto ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
 
           {error && (
             <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 text-xs rounded-xl border border-red-200 dark:border-red-900">

@@ -24,6 +24,7 @@ export const HomePage: FC = () => {
   const completedTasks = useTaskStore((s) => s.completedTasks)
   const isLoading = useTaskStore((s) => s.isLoading)
   const loadTodayTasks = useTaskStore((s) => s.loadTodayTasks)
+  const completeTask = useTaskStore((s) => s.completeTask)
 
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false)
@@ -40,10 +41,19 @@ export const HomePage: FC = () => {
     }
   }, [currentUser?.id, loadTodayTasks])
 
-  const handleOpenPhotoCapture = useCallback((task: Task) => {
-    setSelectedTask(task)
-    setIsPhotoModalOpen(true)
-  }, [])
+  const handleTaskAction = useCallback(
+    async (task: Task) => {
+      if (task.requiereFoto === false && currentUser?.id) {
+        // Direct completion without camera
+        await completeTask(task.id, currentUser.id)
+      } else {
+        // Live camera capture modal
+        setSelectedTask(task)
+        setIsPhotoModalOpen(true)
+      }
+    },
+    [currentUser?.id, completeTask]
+  )
 
   const handleClosePhotoCapture = useCallback(() => {
     setSelectedTask(null)
@@ -177,7 +187,7 @@ export const HomePage: FC = () => {
                 key={id}
                 task={task}
                 completion={completion}
-                onComplete={handleOpenPhotoCapture}
+                onComplete={handleTaskAction}
               />
             ))}
           </div>

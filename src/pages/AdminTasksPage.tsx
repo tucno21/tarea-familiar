@@ -148,6 +148,11 @@ export const AdminTasksPage: FC = () => {
                         <Calendar className="w-3.5 h-3.5 text-blue-500" />
                         <span>{formatTaskFrequency(task)}</span>
                       </div>
+
+                      {/* Photo requirement badge */}
+                      <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                        {task.requiereFoto !== false ? '📷 Con foto' : '⚡ Sin foto'}
+                      </span>
                     </div>
                   </div>
 
