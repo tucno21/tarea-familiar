@@ -1,4 +1,4 @@
-import { useState, useEffect, type FC } from 'react'
+import { useState, useEffect, useCallback, memo, type FC } from 'react'
 import { Card, Button } from '@/components/ui'
 import {
   Camera,
@@ -12,8 +12,12 @@ import {
 import { useAdminStore, type EnrichedCompletion } from '@/features/admin'
 
 export const AdminReviewPage: FC = () => {
-  const { pendingCompletions, loadPendingCompletions, approveCompletion, rejectCompletion, isLoading } =
-    useAdminStore()
+  // Vercel Best Practice: rerender-defer-reads - Selectors
+  const pendingCompletions = useAdminStore((s) => s.pendingCompletions)
+  const loadPendingCompletions = useAdminStore((s) => s.loadPendingCompletions)
+  const approveCompletion = useAdminStore((s) => s.approveCompletion)
+  const rejectCompletion = useAdminStore((s) => s.rejectCompletion)
+  const isLoading = useAdminStore((s) => s.isLoading)
 
   // State for rejection modal
   const [rejectingItem, setRejectingItem] = useState<EnrichedCompletion | null>(null)
@@ -25,23 +29,27 @@ export const AdminReviewPage: FC = () => {
     loadPendingCompletions()
   }, [loadPendingCompletions])
 
-  const handleApprove = async (completionId: string, taskTitle?: string) => {
-    setIsProcessingId(completionId)
-    const result = await approveCompletion(completionId)
-    setIsProcessingId(null)
+  // Vercel Best Practice: rerender-functional-setstate - Stable callbacks
+  const handleApprove = useCallback(
+    async (completionId: string, taskTitle?: string) => {
+      setIsProcessingId(completionId)
+      const result = await approveCompletion(completionId)
+      setIsProcessingId(null)
 
-    if (result.success) {
-      setNotification(`Tarea "${taskTitle || 'Completada'}" aprobada con éxito.`)
-      setTimeout(() => setNotification(null), 3500)
-    }
-  }
+      if (result.success) {
+        setNotification(`Tarea "${taskTitle || 'Completada'}" aprobada con éxito.`)
+        setTimeout(() => setNotification(null), 3500)
+      }
+    },
+    [approveCompletion]
+  )
 
-  const handleOpenRejectModal = (item: EnrichedCompletion) => {
+  const handleOpenRejectModal = useCallback((item: EnrichedCompletion) => {
     setRejectingItem(item)
     setRejectionComment('')
-  }
+  }, [])
 
-  const handleConfirmReject = async () => {
+  const handleConfirmReject = useCallback(async () => {
     if (!rejectingItem) return
 
     const completionId = rejectingItem.completion.id
@@ -55,7 +63,7 @@ export const AdminReviewPage: FC = () => {
       setNotification('Cumplimiento marcado como rechazado.')
       setTimeout(() => setNotification(null), 3500)
     }
-  }
+  }, [rejectingItem, rejectionComment, rejectCompletion])
 
   return (
     <div className="space-y-6">
@@ -73,12 +81,12 @@ export const AdminReviewPage: FC = () => {
         </span>
       </div>
 
-      {notification && (
+      {notification ? (
         <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-medium rounded-xl border border-emerald-200 dark:border-emerald-800 flex items-center gap-2 animate-in fade-in duration-200">
           <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
           <span>{notification}</span>
         </div>
-      )}
+      ) : null}
 
       {/* Review List */}
       {isLoading ? (
@@ -115,7 +123,7 @@ export const AdminReviewPage: FC = () => {
       )}
 
       {/* Rejection Modal with Comment */}
-      {rejectingItem && (
+      {rejectingItem ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
           <Card className="w-full max-w-md p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
@@ -179,18 +187,18 @@ export const AdminReviewPage: FC = () => {
             </div>
           </Card>
         </div>
-      )}
+      ) : null}
     </div>
   )
 }
 
-// Sub-component for individual review card with photo render
-const ReviewCard: FC<{
+// Vercel Best Practice: rerender-memo - Memoize list items
+const ReviewCard = memo<{
   item: EnrichedCompletion
   onApprove: () => void
   onReject: () => void
   isProcessing: boolean
-}> = ({ item, onApprove, onReject, isProcessing }) => {
+}>(({ item, onApprove, onReject, isProcessing }) => {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [showFullPhoto, setShowFullPhoto] = useState(false)
 
@@ -219,7 +227,10 @@ const ReviewCard: FC<{
         {/* Child & Task Info */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 text-white flex items-center justify-center font-bold text-sm shadow-xs">
+            <div
+              className="w-10 h-10 rounded-full text-white flex items-center justify-center font-bold text-sm shadow-xs"
+              style={{ backgroundColor: user?.avatarColor || '#10b981' }}
+            >
               {user?.nombre.charAt(0).toUpperCase() || 'H'}
             </div>
             <div>
@@ -244,11 +255,11 @@ const ReviewCard: FC<{
           </div>
         </div>
 
-        {task?.descripcion && (
+        {task?.descripcion ? (
           <p className="text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800/40 p-2.5 rounded-lg border border-gray-100 dark:border-gray-800">
             {task.descripcion}
           </p>
-        )}
+        ) : null}
 
         {/* Photo Container */}
         <div
@@ -260,7 +271,7 @@ const ReviewCard: FC<{
             <>
               <img
                 src={photoUrl}
-                alt={`Evidencia de ${task?.titulo}`}
+                alt={`Evidencia de ${task?.titulo || 'Tarea'}`}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
               />
               <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-md text-[10px] font-semibold bg-black/70 text-white backdrop-blur-xs">
@@ -301,7 +312,7 @@ const ReviewCard: FC<{
       </div>
 
       {/* Full Photo Modal */}
-      {showFullPhoto && photoUrl && (
+      {showFullPhoto && photoUrl ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in duration-150"
           onClick={() => setShowFullPhoto(false)}
@@ -320,9 +331,11 @@ const ReviewCard: FC<{
             />
           </div>
         </div>
-      )}
+      ) : null}
     </Card>
   )
-}
+})
+
+ReviewCard.displayName = 'ReviewCard'
 
 export default AdminReviewPage

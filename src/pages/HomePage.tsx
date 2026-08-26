@@ -1,21 +1,32 @@
-import { useState, useEffect, type FC } from 'react'
+import { useState, useEffect, useMemo, useCallback, lazy, Suspense, type FC } from 'react'
 import { Card } from '@/components/ui'
 import { Calendar, CheckCircle2, Clock, Sparkles, CheckCheck } from 'lucide-react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { useAuthStore } from '@/features/auth'
 import { useTaskStore } from '@/features/tasks'
-import { TaskCard, PhotoCaptureModal, CompletedTaskItem } from '@/components/tasks'
+import { TaskCard, CompletedTaskItem } from '@/components/tasks'
 import type { Task } from '@/types'
 
+// Vercel Best Practice: bundle-dynamic-imports - Lazy load heavy modal
+const PhotoCaptureModal = lazy(() => import('@/components/tasks/PhotoCaptureModal'))
+
 export const HomePage: FC = () => {
-  const { currentUser } = useAuthStore()
-  const { pendingTasks, completedTasks, isLoading, loadTodayTasks } = useTaskStore()
+  // Vercel Best Practice: rerender-defer-reads - Subscribe with precise selectors
+  const currentUser = useAuthStore((s) => s.currentUser)
+  const pendingTasks = useTaskStore((s) => s.pendingTasks)
+  const completedTasks = useTaskStore((s) => s.completedTasks)
+  const isLoading = useTaskStore((s) => s.isLoading)
+  const loadTodayTasks = useTaskStore((s) => s.loadTodayTasks)
 
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false)
 
-  const todayFormatted = format(new Date(), "EEEE, d 'de' MMMM", { locale: es })
+  // Vercel Best Practice: js-cache-function-results - Memoize date string
+  const todayFormatted = useMemo(
+    () => format(new Date(), "EEEE, d 'de' MMMM", { locale: es }),
+    []
+  )
 
   useEffect(() => {
     if (currentUser?.id) {
@@ -23,15 +34,16 @@ export const HomePage: FC = () => {
     }
   }, [currentUser?.id, loadTodayTasks])
 
-  const handleOpenPhotoCapture = (task: Task) => {
+  // Vercel Best Practice: rerender-functional-setstate - Stable callbacks
+  const handleOpenPhotoCapture = useCallback((task: Task) => {
     setSelectedTask(task)
     setIsPhotoModalOpen(true)
-  }
+  }, [])
 
-  const handleClosePhotoCapture = () => {
+  const handleClosePhotoCapture = useCallback(() => {
     setSelectedTask(null)
     setIsPhotoModalOpen(false)
-  }
+  }, [])
 
   const totalToday = pendingTasks.length + completedTasks.length
   const completedCount = completedTasks.length
@@ -85,12 +97,12 @@ export const HomePage: FC = () => {
       </div>
 
       {/* Loading state */}
-      {isLoading && (
+      {isLoading ? (
         <div className="py-8 text-center text-xs text-gray-400 flex items-center justify-center gap-2">
           <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
           <span>Actualizando tareas de hoy...</span>
         </div>
-      )}
+      ) : null}
 
       {/* Section 1: Pending Tasks */}
       <div className="space-y-3">
@@ -136,7 +148,7 @@ export const HomePage: FC = () => {
       </div>
 
       {/* Section 2: Completed Tasks (at the bottom) */}
-      {completedTasks.length > 0 && (
+      {completedTasks.length > 0 ? (
         <div className="space-y-3 pt-4 border-t border-gray-200 dark:border-gray-800">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -160,16 +172,18 @@ export const HomePage: FC = () => {
             ))}
           </div>
         </div>
-      )}
+      ) : null}
 
-      {/* Photo Capture Modal */}
-      {currentUser && (
-        <PhotoCaptureModal
-          task={selectedTask}
-          isOpen={isPhotoModalOpen}
-          onClose={handleClosePhotoCapture}
-          userId={currentUser.id}
-        />
+      {/* Photo Capture Modal (Lazy with Suspense) */}
+      {isPhotoModalOpen && currentUser && (
+        <Suspense fallback={null}>
+          <PhotoCaptureModal
+            task={selectedTask}
+            isOpen={isPhotoModalOpen}
+            onClose={handleClosePhotoCapture}
+            userId={currentUser.id}
+          />
+        </Suspense>
       )}
     </div>
   )

@@ -1,4 +1,4 @@
-import { useState, useEffect, type FC } from 'react'
+import { useState, useEffect, useMemo, memo, type FC } from 'react'
 import { Card } from '@/components/ui'
 import {
   History,
@@ -11,8 +11,32 @@ import {
 import { useAdminStore, type EnrichedCompletion } from '@/features/admin'
 import { format, startOfWeek, startOfMonth } from 'date-fns'
 
+// Vercel Best Practice: rendering-hoist-jsx - Hoist static configuration
+const STATUS_CONFIG = {
+  pendiente_revision: {
+    label: 'Pendiente',
+    icon: Clock,
+    colorClass: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900',
+  },
+  aprobado: {
+    label: 'Aprobado',
+    icon: CheckCircle2,
+    colorClass: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900',
+  },
+  rechazado: {
+    label: 'Rechazado',
+    icon: XCircle,
+    colorClass: 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900',
+  },
+} as const
+
 export const AdminHistoryPage: FC = () => {
-  const { allCompletions, hijos, loadAllCompletions, loadHijos, isLoading } = useAdminStore()
+  // Vercel Best Practice: rerender-defer-reads - Individual selectors
+  const allCompletions = useAdminStore((s) => s.allCompletions)
+  const hijos = useAdminStore((s) => s.hijos)
+  const loadAllCompletions = useAdminStore((s) => s.loadAllCompletions)
+  const loadHijos = useAdminStore((s) => s.loadHijos)
+  const isLoading = useAdminStore((s) => s.isLoading)
 
   // Filters
   const [selectedHijo, setSelectedHijo] = useState<string>('all')
@@ -24,34 +48,45 @@ export const AdminHistoryPage: FC = () => {
     loadHijos()
   }, [loadAllCompletions, loadHijos])
 
-  const todayStr = format(new Date(), 'yyyy-MM-dd')
-  const weekStartStr = format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd')
-  const monthStartStr = format(startOfMonth(new Date()), 'yyyy-MM-dd')
+  // Vercel Best Practice: js-cache-function-results - Cache date thresholds
+  const dateThresholds = useMemo(() => {
+    const now = new Date()
+    return {
+      todayStr: format(now, 'yyyy-MM-dd'),
+      weekStartStr: format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
+      monthStartStr: format(startOfMonth(now), 'yyyy-MM-dd'),
+    }
+  }, [])
 
-  const filteredCompletions = allCompletions.filter(({ completion }) => {
-    // 1. Filter by child
-    if (selectedHijo !== 'all' && completion.userId !== selectedHijo) {
-      return false
-    }
+  // Vercel Best Practice: rerender-derived-state-no-effect - useMemo for filtering
+  const filteredCompletions = useMemo(() => {
+    const { todayStr, weekStartStr, monthStartStr } = dateThresholds
 
-    // 2. Filter by status
-    if (selectedEstado !== 'all' && completion.estado !== selectedEstado) {
-      return false
-    }
+    return allCompletions.filter(({ completion }) => {
+      // 1. Filter by child
+      if (selectedHijo !== 'all' && completion.userId !== selectedHijo) {
+        return false
+      }
 
-    // 3. Filter by date range
-    if (selectedDateRange === 'today' && completion.fecha !== todayStr) {
-      return false
-    }
-    if (selectedDateRange === 'week' && completion.fecha < weekStartStr) {
-      return false
-    }
-    if (selectedDateRange === 'month' && completion.fecha < monthStartStr) {
-      return false
-    }
+      // 2. Filter by status
+      if (selectedEstado !== 'all' && completion.estado !== selectedEstado) {
+        return false
+      }
 
-    return true
-  })
+      // 3. Filter by date range
+      if (selectedDateRange === 'today' && completion.fecha !== todayStr) {
+        return false
+      }
+      if (selectedDateRange === 'week' && completion.fecha < weekStartStr) {
+        return false
+      }
+      if (selectedDateRange === 'month' && completion.fecha < monthStartStr) {
+        return false
+      }
+
+      return true
+    })
+  }, [allCompletions, selectedHijo, selectedEstado, selectedDateRange, dateThresholds])
 
   return (
     <div className="space-y-6">
@@ -156,8 +191,8 @@ export const AdminHistoryPage: FC = () => {
   )
 }
 
-// Row sub-component
-const HistoryRowCard: FC<{ item: EnrichedCompletion }> = ({ item }) => {
+// Vercel Best Practice: rerender-memo - Memoize list items
+const HistoryRowCard = memo<{ item: EnrichedCompletion }>(({ item }) => {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [showFullPhoto, setShowFullPhoto] = useState(false)
 
@@ -180,25 +215,7 @@ const HistoryRowCard: FC<{ item: EnrichedCompletion }> = ({ item }) => {
     }
   }, [completion.fotoLocalBlob, completion.fotoRemotaUrl])
 
-  const statusConfig = {
-    pendiente_revision: {
-      label: 'Pendiente',
-      icon: Clock,
-      colorClass: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900',
-    },
-    aprobado: {
-      label: 'Aprobado',
-      icon: CheckCircle2,
-      colorClass: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900',
-    },
-    rechazado: {
-      label: 'Rechazado',
-      icon: XCircle,
-      colorClass: 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900',
-    },
-  }
-
-  const currentStatus = statusConfig[completion.estado] || statusConfig.pendiente_revision
+  const currentStatus = STATUS_CONFIG[completion.estado] || STATUS_CONFIG.pendiente_revision
   const StatusIcon = currentStatus.icon
 
   return (
@@ -250,14 +267,14 @@ const HistoryRowCard: FC<{ item: EnrichedCompletion }> = ({ item }) => {
       </div>
 
       {/* Rejection comment */}
-      {completion.estado === 'rechazado' && completion.comentarioAdmin && (
+      {completion.estado === 'rechazado' && completion.comentarioAdmin ? (
         <div className="p-2.5 rounded-lg bg-red-50/70 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-xs text-red-700 dark:text-red-300">
           <span className="font-semibold">Motivo del rechazo:</span> {completion.comentarioAdmin}
         </div>
-      )}
+      ) : null}
 
       {/* Full Photo Modal */}
-      {showFullPhoto && photoUrl && (
+      {showFullPhoto && photoUrl ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in duration-150"
           onClick={() => setShowFullPhoto(false)}
@@ -276,9 +293,11 @@ const HistoryRowCard: FC<{ item: EnrichedCompletion }> = ({ item }) => {
             />
           </div>
         </div>
-      )}
+      ) : null}
     </Card>
   )
-}
+})
+
+HistoryRowCard.displayName = 'HistoryRowCard'
 
 export default AdminHistoryPage

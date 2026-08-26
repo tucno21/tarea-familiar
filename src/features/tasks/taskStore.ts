@@ -30,47 +30,44 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       const todayDate = format(now, 'yyyy-MM-dd')
       const currentDayOfWeek = getDay(now) // 0 = Domingo, 1 = Lunes, ..., 6 = Sábado
 
-      // 1. Fetch active tasks assigned to this user
-      const userTasks = await db.tasks
-        .where('asignadoA')
-        .equals(userId)
-        .filter((task) => task.activo)
-        .toArray()
+      // Vercel Best Practice: async-parallel - Eliminate waterfalls with Promise.all
+      const [userTasks, todayCompletions] = await Promise.all([
+        db.tasks
+          .where('asignadoA')
+          .equals(userId)
+          .filter((task) => task.activo)
+          .toArray(),
+        db.completions
+          .where('userId')
+          .equals(userId)
+          .filter((comp) => comp.fecha === todayDate)
+          .toArray(),
+      ])
 
-      // 2. Filter tasks that correspond to today based on frequency
-      const todayTasks = userTasks.filter((task) => {
-        if (task.frecuencia === 'diaria') {
-          return true
-        }
-        if (task.frecuencia === 'dias_especificos' && Array.isArray(task.diasSemana)) {
-          return task.diasSemana.includes(currentDayOfWeek)
-        }
-        return false
-      })
-
-      // 3. Fetch today's completions for this user
-      const todayCompletions = await db.completions
-        .where('userId')
-        .equals(userId)
-        .filter((comp) => comp.fecha === todayDate)
-        .toArray()
-
-      // Create a lookup map of taskId -> completion
+      // Vercel Best Practice: js-set-map-lookups - O(1) Map lookup
       const completionMap = new Map<string, Completion>()
       for (const comp of todayCompletions) {
         completionMap.set(comp.taskId, comp)
       }
 
-      // 4. Separate into pending and completed
+      // Vercel Best Practice: js-combine-iterations - Filter and partition in a single pass
       const pending: Task[] = []
       const completed: CompletedTaskEntry[] = []
 
-      for (const task of todayTasks) {
-        const completion = completionMap.get(task.id)
-        if (completion) {
-          completed.push({ task, completion })
-        } else {
-          pending.push(task)
+      for (const task of userTasks) {
+        const isForToday =
+          task.frecuencia === 'diaria' ||
+          (task.frecuencia === 'dias_especificos' &&
+            Array.isArray(task.diasSemana) &&
+            task.diasSemana.includes(currentDayOfWeek))
+
+        if (isForToday) {
+          const completion = completionMap.get(task.id)
+          if (completion) {
+            completed.push({ task, completion })
+          } else {
+            pending.push(task)
+          }
         }
       }
 
@@ -108,8 +105,6 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         createdAt: now.toISOString(),
       }
 
-      await db.completions.add(newCompletion)
-
       // 2. Enqueue item in syncQueue for remote sync
       const syncItem: SyncQueueItem = {
         id: `sync-comp-${completionId}`,
@@ -124,7 +119,11 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         intentos: 0,
       }
 
-      await db.syncQueue.add(syncItem)
+      // Vercel Best Practice: async-parallel - Write completion and syncQueue in parallel
+      await Promise.all([
+        db.completions.add(newCompletion),
+        db.syncQueue.add(syncItem),
+      ])
 
       // 3. Refresh today tasks in memory
       await get().loadTodayTasks(userId)

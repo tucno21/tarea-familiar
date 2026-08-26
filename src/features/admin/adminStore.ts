@@ -93,11 +93,21 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   isLoading: false,
   error: null,
 
+  // Vercel Best Practice: js-combine-iterations - Single pass partitioning
   loadUsers: async () => {
     try {
       const allUsers = await db.users.toArray()
-      const hijos = allUsers.filter((u) => u.role === 'hijo')
-      const adminUser = allUsers.find((u) => u.role === 'admin') || null
+      const hijos: User[] = []
+      let adminUser: User | null = null
+
+      for (const u of allUsers) {
+        if (u.role === 'hijo') {
+          hijos.push(u)
+        } else if (u.role === 'admin' && !adminUser) {
+          adminUser = u
+        }
+      }
+
       set({ users: allUsers, hijos, adminUser })
     } catch (err) {
       console.error('Error loading users in adminStore:', err)
@@ -137,16 +147,18 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         avatarColor: data.avatarColor || '#10b981',
       }
 
-      await db.users.add(newChild)
-
-      // Enqueue sync item for Google Sheets
       const syncItem: SyncQueueItem = {
         id: `sync-user-add-${newChild.id}`,
         tipo: 'user',
         payload: { action: 'create', user: newChild },
         intentos: 0,
       }
-      await db.syncQueue.add(syncItem)
+
+      // Vercel Best Practice: async-parallel - Write in parallel
+      await Promise.all([
+        db.users.add(newChild),
+        db.syncQueue.add(syncItem),
+      ])
 
       await get().loadUsers()
       return { success: true }
@@ -194,16 +206,17 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         updates.avatarColor = data.avatarColor
       }
 
-      await db.users.update(id, updates)
-
-      // Enqueue sync item
       const syncItem: SyncQueueItem = {
         id: `sync-user-upd-${id}-${Date.now()}`,
         tipo: 'user',
         payload: { action: 'update', userId: id, updates },
         intentos: 0,
       }
-      await db.syncQueue.add(syncItem)
+
+      await Promise.all([
+        db.users.update(id, updates),
+        db.syncQueue.add(syncItem),
+      ])
 
       await get().loadUsers()
       return { success: true }
@@ -226,23 +239,22 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         return { success: false, error: 'No se puede eliminar la cuenta del administrador' }
       }
 
-      // Check if child has active tasks or history
-      const childTasks = await db.tasks.where('asignadoA').equals(id).toArray()
       // Deactivate associated tasks instead of breaking relational data
-      for (const t of childTasks) {
-        await db.tasks.update(t.id, { activo: false })
-      }
+      const childTasks = await db.tasks.where('asignadoA').equals(id).toArray()
+      const deactivations = childTasks.map((t) => db.tasks.update(t.id, { activo: false }))
 
-      await db.users.delete(id)
-
-      // Enqueue delete for Google Sheets
       const syncItem: SyncQueueItem = {
         id: `sync-user-del-${id}-${Date.now()}`,
         tipo: 'user',
         payload: { action: 'delete', userId: id },
         intentos: 0,
       }
-      await db.syncQueue.add(syncItem)
+
+      await Promise.all([
+        ...deactivations,
+        db.users.delete(id),
+        db.syncQueue.add(syncItem),
+      ])
 
       await get().loadUsers()
       return { success: true }
@@ -288,8 +300,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         updates.avatarColor = data.avatarColor
       }
 
-      await db.users.update(admin.id, updates)
-
       // Update current session user in authStore
       const updatedUser: User = {
         ...admin,
@@ -297,14 +307,17 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       }
       useAuthStore.setState({ currentUser: updatedUser })
 
-      // Enqueue sync item
       const syncItem: SyncQueueItem = {
         id: `sync-user-upd-${admin.id}-${Date.now()}`,
         tipo: 'user',
         payload: { action: 'update', userId: admin.id, updates },
         intentos: 0,
       }
-      await db.syncQueue.add(syncItem)
+
+      await Promise.all([
+        db.users.update(admin.id, updates),
+        db.syncQueue.add(syncItem),
+      ])
 
       await get().loadUsers()
       return { success: true }
@@ -352,16 +365,17 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         updatedAt: now,
       }
 
-      await db.tasks.add(newTask)
-
-      // Enqueue sync item
       const syncItem: SyncQueueItem = {
         id: `sync-task-${newTask.id}`,
         tipo: 'task',
         payload: { action: 'create', task: newTask },
         intentos: 0,
       }
-      await db.syncQueue.add(syncItem)
+
+      await Promise.all([
+        db.tasks.add(newTask),
+        db.syncQueue.add(syncItem),
+      ])
 
       await get().loadTasks()
       return { success: true, taskId: newTask.id }
@@ -381,16 +395,18 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         ...updates,
         updatedAt: now,
       }
-      await db.tasks.update(id, payload)
 
-      // Enqueue sync item
       const syncItem: SyncQueueItem = {
         id: `sync-task-upd-${id}-${Date.now()}`,
         tipo: 'task',
         payload: { action: 'update', taskId: id, updates: payload },
         intentos: 0,
       }
-      await db.syncQueue.add(syncItem)
+
+      await Promise.all([
+        db.tasks.update(id, payload),
+        db.syncQueue.add(syncItem),
+      ])
 
       await get().loadTasks()
       return { success: true }
@@ -411,18 +427,17 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       const updatedActivo = !task.activo
       const now = new Date().toISOString()
 
-      await db.tasks.update(id, {
-        activo: updatedActivo,
-        updatedAt: now,
-      })
-
       const syncItem: SyncQueueItem = {
         id: `sync-task-toggle-${id}-${Date.now()}`,
         tipo: 'task',
         payload: { action: 'toggleActive', taskId: id, activo: updatedActivo },
         intentos: 0,
       }
-      await db.syncQueue.add(syncItem)
+
+      await Promise.all([
+        db.tasks.update(id, { activo: updatedActivo, updatedAt: now }),
+        db.syncQueue.add(syncItem),
+      ])
 
       await get().loadTasks()
     } catch (err) {
@@ -433,12 +448,14 @@ export const useAdminStore = create<AdminState>((set, get) => ({
   loadPendingCompletions: async () => {
     set({ isLoading: true, error: null })
     try {
+      // Vercel Best Practice: async-parallel - Parallel DB queries
       const [completions, tasks, users] = await Promise.all([
         db.completions.where('estado').equals('pendiente_revision').toArray(),
         db.tasks.toArray(),
         db.users.toArray(),
       ])
 
+      // Vercel Best Practice: js-set-map-lookups - O(1) lookups with Maps
       const taskMap = new Map(tasks.map((t) => [t.id, t]))
       const userMap = new Map(users.map((u) => [u.id, u]))
 
@@ -464,18 +481,20 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   approveCompletion: async (completionId) => {
     try {
-      await db.completions.update(completionId, {
-        estado: 'aprobado',
-        sincronizado: false,
-      })
-
       const syncItem: SyncQueueItem = {
         id: `sync-review-appr-${completionId}-${Date.now()}`,
         tipo: 'completion',
         payload: { action: 'review', completionId, estado: 'aprobado' },
         intentos: 0,
       }
-      await db.syncQueue.add(syncItem)
+
+      await Promise.all([
+        db.completions.update(completionId, {
+          estado: 'aprobado',
+          sincronizado: false,
+        }),
+        db.syncQueue.add(syncItem),
+      ])
 
       await get().loadPendingCompletions()
       return { success: true }
@@ -490,12 +509,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   rejectCompletion: async (completionId, comentarioAdmin) => {
     try {
-      await db.completions.update(completionId, {
-        estado: 'rechazado',
-        comentarioAdmin: comentarioAdmin?.trim() || undefined,
-        sincronizado: false,
-      })
-
       const syncItem: SyncQueueItem = {
         id: `sync-review-rej-${completionId}-${Date.now()}`,
         tipo: 'completion',
@@ -507,7 +520,15 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         },
         intentos: 0,
       }
-      await db.syncQueue.add(syncItem)
+
+      await Promise.all([
+        db.completions.update(completionId, {
+          estado: 'rechazado',
+          comentarioAdmin: comentarioAdmin?.trim() || undefined,
+          sincronizado: false,
+        }),
+        db.syncQueue.add(syncItem),
+      ])
 
       await get().loadPendingCompletions()
       return { success: true }
@@ -538,7 +559,6 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         user: userMap.get(comp.userId),
       }))
 
-      // Sort newest first
       enriched.sort((a, b) => {
         const timeA = new Date(`${a.completion.fecha}T${a.completion.horaCompletado || '00:00:00'}`).getTime()
         const timeB = new Date(`${b.completion.fecha}T${b.completion.horaCompletado || '00:00:00'}`).getTime()
@@ -552,24 +572,45 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     }
   },
 
+  // Vercel Best Practice: js-combine-iterations & js-set-map-lookups
   getWeeklyStats: async () => {
     try {
       const [hijos, tasks, completions] = await Promise.all([
         db.users.where('role').equals('hijo').toArray(),
-        db.tasks.where('activo').equals(1).toArray(),
+        db.tasks.toArray(),
         db.completions.toArray(),
       ])
 
-      // Calculate stats for each child over recent days
-      const stats: ChildComplianceStats[] = hijos.map((hijo) => {
-        const hijoCompletions = completions.filter((c) => c.userId === hijo.id)
-        const totalApproved = hijoCompletions.filter((c) => c.estado === 'aprobado').length
-        const totalPendingReview = hijoCompletions.filter((c) => c.estado === 'pendiente_revision').length
-        const totalRejected = hijoCompletions.filter((c) => c.estado === 'rechazado').length
+      // Group completions by child in a single O(N) pass
+      const statsByChild = new Map<string, { approved: number; pending: number; rejected: number }>()
+      for (const c of completions) {
+        let entry = statsByChild.get(c.userId)
+        if (!entry) {
+          entry = { approved: 0, pending: 0, rejected: 0 }
+          statsByChild.set(c.userId, entry)
+        }
+        if (c.estado === 'aprobado') entry.approved++
+        else if (c.estado === 'pendiente_revision') entry.pending++
+        else if (c.estado === 'rechazado') entry.rejected++
+      }
 
-        // Estimate expected based on active tasks
-        const hijoTasks = tasks.filter((t) => t.asignadoA === hijo.id && t.activo)
-        // Approximate 7 days for daily tasks
+      // Group active tasks by child
+      const tasksByChild = new Map<string, Task[]>()
+      for (const t of tasks) {
+        if (!t.activo) continue
+        let childTasks = tasksByChild.get(t.asignadoA)
+        if (!childTasks) {
+          childTasks = []
+          tasksByChild.set(t.asignadoA, childTasks)
+        }
+        childTasks.push(t)
+      }
+
+      // Calculate stats for each child
+      const stats: ChildComplianceStats[] = hijos.map((hijo) => {
+        const counts = statsByChild.get(hijo.id) || { approved: 0, pending: 0, rejected: 0 }
+        const hijoTasks = tasksByChild.get(hijo.id) || []
+
         const estimatedWeekly = hijoTasks.reduce((acc, t) => {
           if (t.frecuencia === 'diaria') return acc + 7
           if (t.frecuencia === 'dias_especificos' && t.diasSemana) {
@@ -578,16 +619,16 @@ export const useAdminStore = create<AdminState>((set, get) => ({
           return acc + 1
         }, 0)
 
-        const totalExpected = Math.max(estimatedWeekly, totalApproved + totalPendingReview + totalRejected, 1)
-        const compliancePercentage = Math.round((totalApproved / totalExpected) * 100)
+        const totalExpected = Math.max(estimatedWeekly, counts.approved + counts.pending + counts.rejected, 1)
+        const compliancePercentage = Math.round((counts.approved / totalExpected) * 100)
 
         return {
           userId: hijo.id,
           userName: hijo.nombre,
           totalExpected,
-          totalApproved,
-          totalPendingReview,
-          totalRejected,
+          totalApproved: counts.approved,
+          totalPendingReview: counts.pending,
+          totalRejected: counts.rejected,
           compliancePercentage: Math.min(compliancePercentage, 100),
         }
       })

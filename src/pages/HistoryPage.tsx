@@ -1,4 +1,4 @@
-import { useState, useEffect, type FC } from 'react'
+import { useState, useEffect, memo, type FC } from 'react'
 import { Card } from '@/components/ui'
 import { History, Clock, CheckCircle2, XCircle, Image as ImageIcon } from 'lucide-react'
 import { db } from '@/db'
@@ -10,21 +10,43 @@ interface ChildHistoryEntry {
   task?: Task
 }
 
+// Vercel Best Practice: rendering-hoist-jsx / js-cache-property-access - Static status config hoisted
+const STATUS_CONFIG = {
+  pendiente_revision: {
+    label: 'Pendiente de revisión',
+    icon: Clock,
+    colorClass: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900',
+  },
+  aprobado: {
+    label: 'Aprobado por Papá',
+    icon: CheckCircle2,
+    colorClass: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900',
+  },
+  rechazado: {
+    label: 'Rechazado',
+    icon: XCircle,
+    colorClass: 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900',
+  },
+} as const
+
 export const HistoryPage: FC = () => {
-  const { currentUser } = useAuthStore()
+  // Vercel Best Practice: rerender-defer-reads - Select only userId
+  const currentUserId = useAuthStore((s) => s.currentUser?.id)
   const [historyItems, setHistoryItems] = useState<ChildHistoryEntry[]>([])
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
     async function loadHistory() {
-      if (!currentUser?.id) return
+      if (!currentUserId) return
       setIsLoading(true)
       try {
+        // Vercel Best Practice: async-parallel - Parallel queries
         const [completions, tasks] = await Promise.all([
-          db.completions.where('userId').equals(currentUser.id).toArray(),
+          db.completions.where('userId').equals(currentUserId).toArray(),
           db.tasks.toArray(),
         ])
 
+        // Vercel Best Practice: js-index-maps - O(1) task Map lookup
         const taskMap = new Map(tasks.map((t) => [t.id, t]))
 
         const entries: ChildHistoryEntry[] = completions.map((c) => ({
@@ -48,7 +70,7 @@ export const HistoryPage: FC = () => {
     }
 
     loadHistory()
-  }, [currentUser?.id])
+  }, [currentUserId])
 
   return (
     <div className="space-y-6">
@@ -95,7 +117,8 @@ export const HistoryPage: FC = () => {
   )
 }
 
-const ChildHistoryCard: FC<{ entry: ChildHistoryEntry }> = ({ entry }) => {
+// Vercel Best Practice: rerender-memo - Memoize list items
+const ChildHistoryCard = memo<{ entry: ChildHistoryEntry }>(({ entry }) => {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [showFullPhoto, setShowFullPhoto] = useState(false)
   const { completion, task } = entry
@@ -117,25 +140,7 @@ const ChildHistoryCard: FC<{ entry: ChildHistoryEntry }> = ({ entry }) => {
     }
   }, [completion.fotoLocalBlob, completion.fotoRemotaUrl])
 
-  const statusConfig = {
-    pendiente_revision: {
-      label: 'Pendiente de revisión',
-      icon: Clock,
-      colorClass: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900',
-    },
-    aprobado: {
-      label: 'Aprobado por Papá',
-      icon: CheckCircle2,
-      colorClass: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900',
-    },
-    rechazado: {
-      label: 'Rechazado',
-      icon: XCircle,
-      colorClass: 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900',
-    },
-  }
-
-  const currentStatus = statusConfig[completion.estado] || statusConfig.pendiente_revision
+  const currentStatus = STATUS_CONFIG[completion.estado] || STATUS_CONFIG.pendiente_revision
   const StatusIcon = currentStatus.icon
 
   return (
@@ -181,13 +186,13 @@ const ChildHistoryCard: FC<{ entry: ChildHistoryEntry }> = ({ entry }) => {
         </span>
       </div>
 
-      {completion.estado === 'rechazado' && completion.comentarioAdmin && (
+      {completion.estado === 'rechazado' && completion.comentarioAdmin ? (
         <div className="p-2.5 rounded-lg bg-red-50/70 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-xs text-red-700 dark:text-red-300">
           <span className="font-semibold">Comentario de Papá:</span> {completion.comentarioAdmin}
         </div>
-      )}
+      ) : null}
 
-      {showFullPhoto && photoUrl && (
+      {showFullPhoto && photoUrl ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in duration-150"
           onClick={() => setShowFullPhoto(false)}
@@ -206,9 +211,11 @@ const ChildHistoryCard: FC<{ entry: ChildHistoryEntry }> = ({ entry }) => {
             />
           </div>
         </div>
-      )}
+      ) : null}
     </Card>
   )
-}
+})
+
+ChildHistoryCard.displayName = 'ChildHistoryCard'
 
 export default HistoryPage

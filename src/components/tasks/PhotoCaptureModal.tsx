@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect, useCallback, type FC, type ChangeEvent } from 'react'
-import imageCompression from 'browser-image-compression'
 import { Card, Button } from '@/components/ui'
 import {
   Camera,
@@ -27,7 +26,7 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
   onClose,
   userId,
 }) => {
-  const { completeTask } = useTaskStore()
+  const completeTask = useTaskStore((s) => s.completeTask)
 
   // Video & Canvas references for live camera stream
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -127,12 +126,13 @@ export const PhotoCaptureModal: FC<PhotoCaptureModalProps> = ({
     return null
   }
 
-  // Compress Blob helper
+  // Compress Blob helper using dynamic import (Vercel rule: bundle-dynamic-imports)
   const processAndCompressBlob = async (blob: Blob) => {
     setIsCompressing(true)
     setError(null)
 
     try {
+      const { default: imageCompression } = await import('browser-image-compression')
       const file = new File([blob], 'evidencia.jpg', { type: 'image/jpeg' })
       const options = {
         maxSizeMB: 0.3,
