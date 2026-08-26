@@ -1,18 +1,18 @@
 import { useState, useEffect, useMemo, useCallback, lazy, Suspense, type FC } from 'react'
 import { Card } from '@/components/ui'
-import { Calendar, CheckCircle2, Clock, Sparkles, CheckCheck } from 'lucide-react'
+import { CheckCircle2, Clock, Sparkles, CheckCheck } from 'lucide-react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { useAuthStore } from '@/features/auth'
 import { useTaskStore } from '@/features/tasks'
 import { TaskCard, CompletedTaskItem } from '@/components/tasks'
+import { cn } from '@/lib/utils'
 import type { Task } from '@/types'
 
 // Vercel Best Practice: bundle-dynamic-imports - Lazy load heavy modal
 const PhotoCaptureModal = lazy(() => import('@/components/tasks/PhotoCaptureModal'))
 
 export const HomePage: FC = () => {
-  // Vercel Best Practice: rerender-defer-reads - Subscribe with precise selectors
   const currentUser = useAuthStore((s) => s.currentUser)
   const pendingTasks = useTaskStore((s) => s.pendingTasks)
   const completedTasks = useTaskStore((s) => s.completedTasks)
@@ -22,7 +22,7 @@ export const HomePage: FC = () => {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false)
 
-  // Vercel Best Practice: js-cache-function-results - Memoize date string
+  // Memoize formatted date
   const todayFormatted = useMemo(
     () => format(new Date(), "EEEE, d 'de' MMMM", { locale: es }),
     []
@@ -34,7 +34,6 @@ export const HomePage: FC = () => {
     }
   }, [currentUser?.id, loadTodayTasks])
 
-  // Vercel Best Practice: rerender-functional-setstate - Stable callbacks
   const handleOpenPhotoCapture = useCallback((task: Task) => {
     setSelectedTask(task)
     setIsPhotoModalOpen(true)
@@ -48,78 +47,105 @@ export const HomePage: FC = () => {
   const totalToday = pendingTasks.length + completedTasks.length
   const completedCount = completedTasks.length
   const pendingCount = pendingTasks.length
+  const progressPercent = totalToday > 0 ? Math.round((completedCount / totalToday) * 100) : 0
 
   return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 rounded-2xl p-6 text-white shadow-lg shadow-blue-500/10">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-blue-100 text-xs font-medium">
-            <Calendar className="w-3.5 h-3.5" />
-            <span className="capitalize">{todayFormatted}</span>
-          </div>
-          <h1 className="text-2xl font-bold">
+    <div className="space-y-4 max-w-xl mx-auto">
+      {/* 1. COMPACT MINIMALIST HEADER */}
+      <div className="flex items-center justify-between gap-3 pt-1">
+        <div className="min-w-0">
+          <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 capitalize tracking-tight block">
+            {todayFormatted}
+          </span>
+          <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white tracking-tight leading-snug truncate">
             ¡Hola, {currentUser?.nombre || 'Hijo'}! 👋
           </h1>
-          <p className="text-xs sm:text-sm text-blue-100">
-            {pendingCount > 0
-              ? `Tienes ${pendingCount} ${pendingCount === 1 ? 'tarea pendiente' : 'tareas pendientes'} para hoy.`
-              : '¡Todo listo por hoy! No te quedan tareas pendientes.'}
-          </p>
+        </div>
+
+        {/* Minimalist Status Badge */}
+        <div className="shrink-0">
+          <span
+            className={cn(
+              'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border transition-colors',
+              pendingCount === 0 && totalToday > 0
+                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                : 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-900/50'
+            )}
+          >
+            {pendingCount === 0 && totalToday > 0 ? (
+              <>
+                <CheckCheck className="w-3.5 h-3.5 text-emerald-500" />
+                <span>¡Todo listo!</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3.5 h-3.5 text-blue-500" />
+                <span>
+                  {pendingCount} {pendingCount === 1 ? 'pendiente' : 'pendientes'}
+                </span>
+              </>
+            )}
+          </span>
         </div>
       </div>
 
-      {/* Progress Cards */}
-      <div className="grid grid-cols-2 gap-4">
-        <Card className="flex flex-col items-center justify-center p-4 text-center">
-          <div className="p-2.5 bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 rounded-xl mb-1.5">
-            <Clock className="w-5 h-5" />
-          </div>
-          <span className="text-xl font-bold text-gray-900 dark:text-white">
-            {pendingCount}
-          </span>
-          <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
-            Pendientes
-          </span>
-        </Card>
+      {/* 2. UNIFIED MINIMALIST PROGRESS WIDGET (Single Bar for Pending & Completed) */}
+      {totalToday > 0 ? (
+        <div className="p-3 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800/80 shadow-xs space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold text-gray-700 dark:text-gray-300">
+            <div className="flex items-center gap-2">
+              <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>{completedCount} completadas</span>
+              </span>
+              <span className="text-gray-300 dark:text-gray-700">•</span>
+              <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                <Clock className="w-3.5 h-3.5" />
+                <span>{pendingCount} pendientes</span>
+              </span>
+            </div>
 
-        <Card className="flex flex-col items-center justify-center p-4 text-center">
-          <div className="p-2.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-xl mb-1.5">
-            <CheckCircle2 className="w-5 h-5" />
+            <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+              {progressPercent}%
+            </span>
           </div>
-          <span className="text-xl font-bold text-gray-900 dark:text-white">
-            {completedCount} / {totalToday}
-          </span>
-          <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
-            Completadas
-          </span>
-        </Card>
-      </div>
+
+          {/* Clean Thin Progress Bar */}
+          <div className="w-full bg-gray-100 dark:bg-gray-800 h-2 rounded-full overflow-hidden">
+            <div
+              className={cn(
+                'h-full rounded-full transition-all duration-500',
+                progressPercent === 100
+                  ? 'bg-emerald-500'
+                  : 'bg-gradient-to-r from-blue-500 to-emerald-500'
+              )}
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
 
       {/* Loading state */}
       {isLoading ? (
-        <div className="py-8 text-center text-xs text-gray-400 flex items-center justify-center gap-2">
+        <div className="py-6 text-center text-xs text-gray-400 flex items-center justify-center gap-2">
           <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
           <span>Actualizando tareas de hoy...</span>
         </div>
       ) : null}
 
-      {/* Section 1: Pending Tasks */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <h2 className="font-bold text-base text-gray-800 dark:text-gray-200">
-              Tareas Pendientes de Hoy
-            </h2>
-          </div>
-          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
-            {pendingCount}
+      {/* 3. SECTION: PENDING TASKS */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between pt-1">
+          <h2 className="font-bold text-xs sm:text-sm uppercase tracking-wider text-gray-600 dark:text-gray-400">
+            Tareas de Hoy
+          </h2>
+          <span className="text-xs font-bold text-gray-400">
+            {pendingCount} por hacer
           </span>
         </div>
 
         {pendingTasks.length > 0 ? (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {pendingTasks.map((task) => (
               <TaskCard
                 key={task.id}
@@ -129,40 +155,34 @@ export const HomePage: FC = () => {
             ))}
           </div>
         ) : (
-          <Card className="p-8 text-center space-y-2 border-dashed border-gray-300 dark:border-gray-800">
-            <div className="w-12 h-12 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-              <CheckCheck className="w-6 h-6" />
+          <Card className="p-6 text-center space-y-2 border-dashed border-gray-200 dark:border-gray-800">
+            <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+              <CheckCheck className="w-5 h-5" />
             </div>
-            <h3 className="font-semibold text-sm text-gray-800 dark:text-gray-200">
+            <h3 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white">
               {completedCount > 0
                 ? '¡Buen trabajo! Todas las tareas completadas 🎉'
                 : 'No tienes tareas programadas para hoy'}
             </h3>
-            <p className="text-xs text-gray-400 max-w-xs mx-auto">
+            <p className="text-[11px] text-gray-400 max-w-xs mx-auto">
               {completedCount > 0
-                ? 'Tus evidencias fueron enviadas y están listas para revisión.'
-                : 'Disfruta tu día o consulta con tus padres si hay alguna actividad adicional.'}
+                ? 'Tus evidencias fueron enviadas a Papá para su revisión.'
+                : 'Disfruta tu día.'}
             </p>
           </Card>
         )}
       </div>
 
-      {/* Section 2: Completed Tasks (at the bottom) */}
+      {/* 4. SECTION: COMPLETED TASKS */}
       {completedTasks.length > 0 ? (
-        <div className="space-y-3 pt-4 border-t border-gray-200 dark:border-gray-800">
+        <div className="space-y-2.5 pt-3 border-t border-gray-200/70 dark:border-gray-800/70">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <h2 className="font-bold text-base text-gray-800 dark:text-gray-200">
-                Completadas Hoy
-              </h2>
-            </div>
-            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-              {completedCount}
-            </span>
+            <h2 className="font-bold text-xs sm:text-sm uppercase tracking-wider text-gray-600 dark:text-gray-400">
+              Completadas ({completedCount})
+            </h2>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {completedTasks.map(({ task, completion }) => (
               <CompletedTaskItem
                 key={completion.id}
@@ -175,7 +195,7 @@ export const HomePage: FC = () => {
       ) : null}
 
       {/* Photo Capture Modal (Lazy with Suspense) */}
-      {isPhotoModalOpen && currentUser && (
+      {isPhotoModalOpen && currentUser ? (
         <Suspense fallback={null}>
           <PhotoCaptureModal
             task={selectedTask}
@@ -184,7 +204,7 @@ export const HomePage: FC = () => {
             userId={currentUser.id}
           />
         </Suspense>
-      )}
+      ) : null}
     </div>
   )
 }
