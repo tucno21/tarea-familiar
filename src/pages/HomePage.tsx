@@ -1,16 +1,22 @@
 import { useState, useEffect, useMemo, useCallback, lazy, Suspense, type FC } from 'react'
 import { Card } from '@/components/ui'
-import { CheckCircle2, Clock, Sparkles, CheckCheck } from 'lucide-react'
+import { CheckCircle2, Clock, Sparkles, CheckCheck, ListTodo } from 'lucide-react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { useAuthStore } from '@/features/auth'
 import { useTaskStore } from '@/features/tasks'
-import { TaskCard, CompletedTaskItem } from '@/components/tasks'
+import { TaskCard } from '@/components/tasks'
 import { cn } from '@/lib/utils'
-import type { Task } from '@/types'
+import type { Task, Completion } from '@/types'
 
 // Vercel Best Practice: bundle-dynamic-imports - Lazy load heavy modal
 const PhotoCaptureModal = lazy(() => import('@/components/tasks/PhotoCaptureModal'))
+
+interface UnifiedTaskItem {
+  id: string
+  task: Task
+  completion?: Completion
+}
 
 export const HomePage: FC = () => {
   const currentUser = useAuthStore((s) => s.currentUser)
@@ -48,6 +54,22 @@ export const HomePage: FC = () => {
   const completedCount = completedTasks.length
   const pendingCount = pendingTasks.length
   const progressPercent = totalToday > 0 ? Math.round((completedCount / totalToday) * 100) : 0
+
+  // Combine into single unified list: pending tasks first, then completed tasks at the bottom
+  const unifiedTasks = useMemo<UnifiedTaskItem[]>(() => {
+    const pendingList: UnifiedTaskItem[] = pendingTasks.map((task) => ({
+      id: `pending-${task.id}`,
+      task,
+    }))
+
+    const completedList: UnifiedTaskItem[] = completedTasks.map(({ task, completion }) => ({
+      id: `completed-${completion.id}`,
+      task,
+      completion,
+    }))
+
+    return [...pendingList, ...completedList]
+  }, [pendingTasks, completedTasks])
 
   return (
     <div className="space-y-4 max-w-xl mx-auto">
@@ -89,9 +111,9 @@ export const HomePage: FC = () => {
         </div>
       </div>
 
-      {/* 2. UNIFIED MINIMALIST PROGRESS WIDGET (Single Bar for Pending & Completed) */}
+      {/* 2. UNIFIED MINIMALIST PROGRESS BAR */}
       {totalToday > 0 ? (
-        <div className="p-3 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800/80 shadow-xs space-y-2">
+        <div className="p-3.5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800/80 shadow-xs space-y-2">
           <div className="flex items-center justify-between text-xs font-semibold text-gray-700 dark:text-gray-300">
             <div className="flex items-center gap-2">
               <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
@@ -133,66 +155,46 @@ export const HomePage: FC = () => {
         </div>
       ) : null}
 
-      {/* 3. SECTION: PENDING TASKS */}
-      <div className="space-y-2.5">
+      {/* 3. UNIFIED LIST OF TASKS (Pending first, completed automatically at bottom) */}
+      <div className="space-y-3">
         <div className="flex items-center justify-between pt-1">
-          <h2 className="font-bold text-xs sm:text-sm uppercase tracking-wider text-gray-600 dark:text-gray-400">
-            Tareas de Hoy
-          </h2>
-          <span className="text-xs font-bold text-gray-400">
-            {pendingCount} por hacer
-          </span>
+          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400">
+            <ListTodo className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <span>Lista de Tareas de Hoy</span>
+          </div>
+
+          {totalToday > 0 && (
+            <span className="text-[11px] font-semibold text-gray-400">
+              {completedCount} de {totalToday} listas
+            </span>
+          )}
         </div>
 
-        {pendingTasks.length > 0 ? (
-          <div className="space-y-2.5">
-            {pendingTasks.map((task) => (
+        {unifiedTasks.length > 0 ? (
+          <div className="space-y-3">
+            {unifiedTasks.map(({ id, task, completion }) => (
               <TaskCard
-                key={task.id}
+                key={id}
                 task={task}
+                completion={completion}
                 onComplete={handleOpenPhotoCapture}
               />
             ))}
           </div>
         ) : (
-          <Card className="p-6 text-center space-y-2 border-dashed border-gray-200 dark:border-gray-800">
-            <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+          <Card className="p-8 text-center space-y-2 border-dashed border-gray-200 dark:border-gray-800">
+            <div className="w-11 h-11 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto">
               <CheckCheck className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white">
-              {completedCount > 0
-                ? '¡Buen trabajo! Todas las tareas completadas 🎉'
-                : 'No tienes tareas programadas para hoy'}
+            <h3 className="font-bold text-sm text-gray-900 dark:text-white">
+              No tienes tareas asignadas para hoy
             </h3>
-            <p className="text-[11px] text-gray-400 max-w-xs mx-auto">
-              {completedCount > 0
-                ? 'Tus evidencias fueron enviadas a Papá para su revisión.'
-                : 'Disfruta tu día.'}
+            <p className="text-xs text-gray-400 max-w-xs mx-auto">
+              ¡Disfruta tu día libre! Consulta con tus padres si necesitas hacer alguna actividad adicional.
             </p>
           </Card>
         )}
       </div>
-
-      {/* 4. SECTION: COMPLETED TASKS */}
-      {completedTasks.length > 0 ? (
-        <div className="space-y-2.5 pt-3 border-t border-gray-200/70 dark:border-gray-800/70">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-xs sm:text-sm uppercase tracking-wider text-gray-600 dark:text-gray-400">
-              Completadas ({completedCount})
-            </h2>
-          </div>
-
-          <div className="space-y-2">
-            {completedTasks.map(({ task, completion }) => (
-              <CompletedTaskItem
-                key={completion.id}
-                task={task}
-                completion={completion}
-              />
-            ))}
-          </div>
-        </div>
-      ) : null}
 
       {/* Photo Capture Modal (Lazy with Suspense) */}
       {isPhotoModalOpen && currentUser ? (
