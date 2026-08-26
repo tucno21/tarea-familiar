@@ -6,7 +6,9 @@ import { useAuthStore } from '@/features/auth'
 
 export const LoginPage: FC = () => {
   const navigate = useNavigate()
-  const { isAuthenticated, currentUser, login } = useAuthStore()
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const currentUser = useAuthStore((s) => s.currentUser)
+  const login = useAuthStore((s) => s.login)
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -65,83 +67,81 @@ export const LoginPage: FC = () => {
   return (
     <div className="relative min-h-screen w-full flex items-center justify-center p-4 bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 transition-colors">
       {/* Top-Right Theme Toggle */}
-      <div className="absolute top-4 right-4">
+      <div className="absolute top-3.5 right-3.5">
         <button
           onClick={toggleDarkMode}
-          className="p-2.5 rounded-xl text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-800 dark:text-gray-400 transition-colors"
+          className="p-2 rounded-xl text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 dark:text-gray-400 transition-colors"
           title="Alternar tema oscuro"
           aria-label="Alternar tema oscuro"
         >
-          {isDark ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-gray-600" />}
+          {isDark ? <Sun className="w-4.5 h-4.5 text-amber-400" /> : <Moon className="w-4.5 h-4.5 text-gray-600" />}
         </button>
       </div>
 
-      <div className="w-full max-w-md space-y-6">
+      <div className="w-full max-w-sm space-y-5">
         {/* Brand Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-3xl bg-blue-600 text-white shadow-xl shadow-blue-500/20">
-            <CheckCircle2 className="w-9 h-9" />
+          <div className="inline-flex items-center justify-center w-13 h-13 rounded-2xl bg-blue-600 text-white shadow-md shadow-blue-500/20">
+            <CheckCircle2 className="w-7 h-7" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Tareas Familia</h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+            <h1 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white">
+              Tareas Familia
+            </h1>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
               Ingresa tus credenciales para continuar
             </p>
           </div>
         </div>
 
         {/* Login Form Card */}
-        <Card className="p-6 shadow-xl border-gray-200/80 dark:border-gray-800 space-y-5">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1">
-              <Input
-                id="username"
-                type="text"
-                label="Usuario"
-                placeholder="Ej. papa, hijo1"
-                value={username}
-                onChange={(e) => {
-                  setUsername(e.target.value)
-                  setError('')
-                }}
-                autoComplete="username"
-                autoFocus
-                required
-              />
-            </div>
+        <Card className="p-5 sm:p-6 shadow-sm border-gray-200/80 dark:border-gray-800 space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            <Input
+              id="username"
+              type="text"
+              label="Usuario"
+              placeholder="Ej. papa, hijo1"
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value)
+                setError('')
+              }}
+              autoComplete="username"
+              autoFocus
+              required
+            />
 
-            <div className="space-y-1">
-              <Input
-                id="password"
-                type="password"
-                label="Contraseña"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value)
-                  setError('')
-                }}
-                autoComplete="current-password"
-                required
-              />
-            </div>
+            <Input
+              id="password"
+              type="password"
+              label="Contraseña"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setError('')
+              }}
+              autoComplete="current-password"
+              required
+            />
 
-            {error && (
-              <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 text-xs rounded-xl border border-red-200 dark:border-red-900">
+            {error ? (
+              <div className="flex items-center gap-2 p-2.5 bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 text-xs rounded-xl border border-red-200 dark:border-red-900">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{error}</span>
               </div>
-            )}
+            ) : null}
 
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-2.5 text-base gap-2 mt-2"
+              className="w-full py-2.5 text-sm gap-2 mt-2 font-bold"
             >
               {isSubmitting ? (
                 <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Iniciando sesión...
+                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  Iniciando...
                 </>
               ) : (
                 <>
@@ -152,17 +152,25 @@ export const LoginPage: FC = () => {
           </form>
 
           {/* Quick Credential Hints */}
-          <div className="pt-3 border-t border-gray-100 dark:border-gray-800 text-center space-y-1">
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-              Credenciales iniciales de prueba:
+          <div className="pt-3 border-t border-gray-100 dark:border-gray-800 text-center space-y-1.5">
+            <p className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+              Acceso rápido de prueba:
             </p>
-            <div className="flex justify-center gap-4 text-xs text-gray-400 dark:text-gray-500">
-              <span className="cursor-pointer hover:text-blue-500" onClick={() => { setUsername('papa'); setPassword('admin123'); }}>
-                👑 <strong>papa</strong> / admin123
-              </span>
-              <span className="cursor-pointer hover:text-emerald-500" onClick={() => { setUsername('hijo1'); setPassword('hijo123'); }}>
-                👦 <strong>hijo1</strong> / hijo123
-              </span>
+            <div className="flex justify-center gap-2 text-xs">
+              <button
+                type="button"
+                className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-medium hover:bg-blue-100 transition-colors"
+                onClick={() => { setUsername('papa'); setPassword('admin123'); }}
+              >
+                👑 <strong>papa</strong>
+              </button>
+              <button
+                type="button"
+                className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-medium hover:bg-emerald-100 transition-colors"
+                onClick={() => { setUsername('hijo1'); setPassword('hijo123'); }}
+              >
+                👦 <strong>hijo1</strong>
+              </button>
             </div>
           </div>
         </Card>
