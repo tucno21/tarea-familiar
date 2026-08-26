@@ -9,6 +9,7 @@ import {
   History,
   LayoutDashboard,
   CheckSquare,
+  Users,
   Camera,
   Settings,
   RefreshCw,
@@ -89,6 +90,7 @@ export const AppShell: FC = () => {
   const adminNavItems = [
     { label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
     { label: 'Tareas', href: '/admin/tareas', icon: CheckSquare },
+    { label: 'Familia', href: '/admin/usuarios', icon: Users },
     { label: 'Revisión', href: '/admin/revision', icon: Camera },
     { label: 'Historial', href: '/admin/historial', icon: History },
     { label: 'Ajustes', href: '/admin/configuracion', icon: Settings },

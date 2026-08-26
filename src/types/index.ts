@@ -41,7 +41,7 @@ export interface Completion {
 
 export interface SyncQueueItem {
   id: string
-  tipo: 'completion' | 'task'
+  tipo: 'completion' | 'task' | 'user'
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   payload: any
   intentos: number

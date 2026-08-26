@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { db } from '@/db'
+import { db, hashPassword } from '@/db'
+import { useAuthStore } from '@/features/auth'
 import type { Task, Completion, User, SyncQueueItem, Frequency } from '@/types'
 
 export interface EnrichedCompletion {
@@ -20,11 +21,38 @@ export interface ChildComplianceStats {
 
 interface AdminState {
   tasks: Task[]
+  users: User[]
   hijos: User[]
+  adminUser: User | null
   pendingCompletions: EnrichedCompletion[]
   allCompletions: EnrichedCompletion[]
   isLoading: boolean
   error: string | null
+
+  // User Management
+  loadUsers: () => Promise<void>
+  createChild: (data: {
+    nombre: string
+    username: string
+    password: string
+    avatarColor?: string
+  }) => Promise<{ success: boolean; error?: string }>
+  updateChild: (
+    id: string,
+    data: {
+      nombre?: string
+      username?: string
+      password?: string
+      avatarColor?: string
+    }
+  ) => Promise<{ success: boolean; error?: string }>
+  deleteChild: (id: string) => Promise<{ success: boolean; error?: string }>
+  updateAdminProfile: (data: {
+    nombre: string
+    username: string
+    password?: string
+    avatarColor?: string
+  }) => Promise<{ success: boolean; error?: string }>
 
   // Task actions
   loadTasks: () => Promise<void>
@@ -57,11 +85,237 @@ interface AdminState {
 
 export const useAdminStore = create<AdminState>((set, get) => ({
   tasks: [],
+  users: [],
   hijos: [],
+  adminUser: null,
   pendingCompletions: [],
   allCompletions: [],
   isLoading: false,
   error: null,
+
+  loadUsers: async () => {
+    try {
+      const allUsers = await db.users.toArray()
+      const hijos = allUsers.filter((u) => u.role === 'hijo')
+      const adminUser = allUsers.find((u) => u.role === 'admin') || null
+      set({ users: allUsers, hijos, adminUser })
+    } catch (err) {
+      console.error('Error loading users in adminStore:', err)
+    }
+  },
+
+  createChild: async (data) => {
+    try {
+      const normalizedUsername = data.username.trim().toLowerCase()
+      if (!normalizedUsername) {
+        return { success: false, error: 'El nombre de usuario es obligatorio' }
+      }
+      if (!data.nombre.trim()) {
+        return { success: false, error: 'El nombre del hijo es obligatorio' }
+      }
+      if (!data.password.trim()) {
+        return { success: false, error: 'La contraseña es obligatoria' }
+      }
+
+      // Check if username already exists
+      const existing = await db.users
+        .where('username')
+        .equals(normalizedUsername)
+        .first()
+
+      if (existing) {
+        return { success: false, error: `El usuario "${normalizedUsername}" ya existe` }
+      }
+
+      const pHash = await hashPassword(data.password.trim())
+      const newChild: User = {
+        id: `user-hijo-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        username: normalizedUsername,
+        passwordHash: pHash,
+        role: 'hijo',
+        nombre: data.nombre.trim(),
+        avatarColor: data.avatarColor || '#10b981',
+      }
+
+      await db.users.add(newChild)
+
+      // Enqueue sync item for Google Sheets
+      const syncItem: SyncQueueItem = {
+        id: `sync-user-add-${newChild.id}`,
+        tipo: 'user',
+        payload: { action: 'create', user: newChild },
+        intentos: 0,
+      }
+      await db.syncQueue.add(syncItem)
+
+      await get().loadUsers()
+      return { success: true }
+    } catch (err) {
+      console.error('Error creating child:', err)
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Error al crear hijo',
+      }
+    }
+  },
+
+  updateChild: async (id, data) => {
+    try {
+      const user = await db.users.get(id)
+      if (!user) {
+        return { success: false, error: 'Usuario no encontrado' }
+      }
+      if (user.role !== 'hijo') {
+        return { success: false, error: 'Solo se pueden editar usuarios con rol hijo desde esta opción' }
+      }
+
+      const updates: Partial<User> = {}
+
+      if (data.nombre && data.nombre.trim()) {
+        updates.nombre = data.nombre.trim()
+      }
+
+      if (data.username && data.username.trim()) {
+        const norm = data.username.trim().toLowerCase()
+        if (norm !== user.username) {
+          const existing = await db.users.where('username').equals(norm).first()
+          if (existing) {
+            return { success: false, error: `El usuario "${norm}" ya está en uso` }
+          }
+          updates.username = norm
+        }
+      }
+
+      if (data.password && data.password.trim()) {
+        updates.passwordHash = await hashPassword(data.password.trim())
+      }
+
+      if (data.avatarColor) {
+        updates.avatarColor = data.avatarColor
+      }
+
+      await db.users.update(id, updates)
+
+      // Enqueue sync item
+      const syncItem: SyncQueueItem = {
+        id: `sync-user-upd-${id}-${Date.now()}`,
+        tipo: 'user',
+        payload: { action: 'update', userId: id, updates },
+        intentos: 0,
+      }
+      await db.syncQueue.add(syncItem)
+
+      await get().loadUsers()
+      return { success: true }
+    } catch (err) {
+      console.error('Error updating child:', err)
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Error al actualizar hijo',
+      }
+    }
+  },
+
+  deleteChild: async (id) => {
+    try {
+      const user = await db.users.get(id)
+      if (!user) {
+        return { success: false, error: 'Usuario no encontrado' }
+      }
+      if (user.role === 'admin') {
+        return { success: false, error: 'No se puede eliminar la cuenta del administrador' }
+      }
+
+      // Check if child has active tasks or history
+      const childTasks = await db.tasks.where('asignadoA').equals(id).toArray()
+      // Deactivate associated tasks instead of breaking relational data
+      for (const t of childTasks) {
+        await db.tasks.update(t.id, { activo: false })
+      }
+
+      await db.users.delete(id)
+
+      // Enqueue delete for Google Sheets
+      const syncItem: SyncQueueItem = {
+        id: `sync-user-del-${id}-${Date.now()}`,
+        tipo: 'user',
+        payload: { action: 'delete', userId: id },
+        intentos: 0,
+      }
+      await db.syncQueue.add(syncItem)
+
+      await get().loadUsers()
+      return { success: true }
+    } catch (err) {
+      console.error('Error deleting child:', err)
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Error al eliminar hijo',
+      }
+    }
+  },
+
+  updateAdminProfile: async (data) => {
+    try {
+      const allUsers = await db.users.toArray()
+      const admin = allUsers.find((u) => u.role === 'admin')
+      if (!admin) {
+        return { success: false, error: 'Cuenta de administrador no encontrada' }
+      }
+
+      const updates: Partial<User> = {}
+
+      if (data.nombre && data.nombre.trim()) {
+        updates.nombre = data.nombre.trim()
+      }
+
+      if (data.username && data.username.trim()) {
+        const norm = data.username.trim().toLowerCase()
+        if (norm !== admin.username) {
+          const existing = await db.users.where('username').equals(norm).first()
+          if (existing && existing.id !== admin.id) {
+            return { success: false, error: `El usuario "${norm}" ya está en uso` }
+          }
+          updates.username = norm
+        }
+      }
+
+      if (data.password && data.password.trim()) {
+        updates.passwordHash = await hashPassword(data.password.trim())
+      }
+
+      if (data.avatarColor) {
+        updates.avatarColor = data.avatarColor
+      }
+
+      await db.users.update(admin.id, updates)
+
+      // Update current session user in authStore
+      const updatedUser: User = {
+        ...admin,
+        ...updates,
+      }
+      useAuthStore.setState({ currentUser: updatedUser })
+
+      // Enqueue sync item
+      const syncItem: SyncQueueItem = {
+        id: `sync-user-upd-${admin.id}-${Date.now()}`,
+        tipo: 'user',
+        payload: { action: 'update', userId: admin.id, updates },
+        intentos: 0,
+      }
+      await db.syncQueue.add(syncItem)
+
+      await get().loadUsers()
+      return { success: true }
+    } catch (err) {
+      console.error('Error updating admin profile:', err)
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Error al actualizar perfil',
+      }
+    }
+  },
 
   loadHijos: async () => {
     try {
@@ -302,7 +556,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
     try {
       const [hijos, tasks, completions] = await Promise.all([
         db.users.where('role').equals('hijo').toArray(),
-        db.tasks.where('activo').equals(1).toArray(), // or filter(t => t.activo)
+        db.tasks.where('activo').equals(1).toArray(),
         db.completions.toArray(),
       ])
 

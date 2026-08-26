@@ -155,6 +155,45 @@ function doPost(e) {
       return jsonResponse({ success: true, data: users });
     }
 
+    if (action === "createUser") {
+      const sheet = ss.getSheetByName("Usuarios");
+      let pHash = String(payload.passwordHash || "").trim();
+      if (pHash && (pHash.length !== 64 || !/^[0-9a-fA-F]{64}$/.test(pHash))) {
+        pHash = hashSha256(pHash);
+      }
+      sheet.appendRow([
+        payload.id,
+        String(payload.username || "").trim().toLowerCase(),
+        pHash,
+        payload.role,
+        payload.nombre,
+        payload.avatarColor || "#10b981"
+      ]);
+      return jsonResponse({ success: true });
+    }
+
+    if (action === "updateUser") {
+      const sheet = ss.getSheetByName("Usuarios");
+      const updates = { ...(payload.updates || {}) };
+      if (updates.passwordHash) {
+        let pHash = String(updates.passwordHash).trim();
+        if (pHash && (pHash.length !== 64 || !/^[0-9a-fA-F]{64}$/.test(pHash))) {
+          updates.passwordHash = hashSha256(pHash);
+        }
+      }
+      if (updates.username) {
+        updates.username = String(updates.username).trim().toLowerCase();
+      }
+      updateRowById(sheet, payload.userId, updates);
+      return jsonResponse({ success: true });
+    }
+
+    if (action === "deleteUser") {
+      const sheet = ss.getSheetByName("Usuarios");
+      deleteRowById(sheet, payload.userId);
+      return jsonResponse({ success: true });
+    }
+
     if (action === "getTasks") {
       const sheet = ss.getSheetByName("Tareas");
       const tasks = sheetToObjects(sheet).map(t => ({
@@ -303,6 +342,21 @@ function updateRowById(sheet, id, updates) {
           sheet.getRange(i + 1, colIndex + 1).setValue(value);
         }
       }
+      break;
+    }
+  }
+}
+
+function deleteRowById(sheet, id) {
+  const data = sheet.getDataRange().getValues();
+  if (data.length <= 1) return;
+  const headers = data[0];
+  const idIndex = headers.indexOf("id");
+  if (idIndex === -1) return;
+
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][idIndex] === id) {
+      sheet.deleteRow(i + 1);
       break;
     }
   }

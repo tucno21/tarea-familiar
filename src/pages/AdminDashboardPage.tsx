@@ -88,21 +88,24 @@ export const AdminDashboardPage: FC = () => {
         </Link>
 
         {/* Total Children Configured */}
-        <Card className="p-5 border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 flex items-center justify-between">
-          <div className="flex items-center gap-3.5">
-            <div className="p-3 bg-emerald-600 text-white rounded-xl shadow-xs">
-              <Users className="w-6 h-6" />
+        <Link to="/admin/usuarios" className="block group">
+          <Card className="p-5 border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 group-hover:border-emerald-400 transition-all flex items-center justify-between">
+            <div className="flex items-center gap-3.5">
+              <div className="p-3 bg-emerald-600 text-white rounded-xl shadow-xs">
+                <Users className="w-6 h-6" />
+              </div>
+              <div>
+                <span className="text-2xl font-black text-gray-900 dark:text-white">
+                  {weeklyStats.length}
+                </span>
+                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  Hijos registrados
+                </p>
+              </div>
             </div>
-            <div>
-              <span className="text-2xl font-black text-gray-900 dark:text-white">
-                {weeklyStats.length}
-              </span>
-              <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                Hijos registrados
-              </p>
-            </div>
-          </div>
-        </Card>
+            <ArrowRight className="w-4 h-4 text-emerald-600 dark:text-emerald-400 group-hover:translate-x-1 transition-transform" />
+          </Card>
+        </Link>
       </div>
 
       {/* Compliance Stats per Child */}

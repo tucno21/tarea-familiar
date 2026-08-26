@@ -20,6 +20,53 @@ export function blobToBase64(blob: Blob): Promise<string> {
 }
 
 /**
+ * Sincroniza los usuarios creados, editados o eliminados hacia Google Apps Script.
+ */
+export async function syncUsers(): Promise<{ synced: number; failed: number }> {
+  let synced = 0
+  let failed = 0
+
+  const items = await db.syncQueue.where('tipo').equals('user').toArray()
+
+  for (const item of items) {
+    try {
+      const actionType = item.payload?.action
+      let response
+
+      if (actionType === 'create') {
+        response = await postToScript('createUser', item.payload.user)
+      } else if (actionType === 'update') {
+        response = await postToScript('updateUser', {
+          userId: item.payload?.userId,
+          updates: item.payload?.updates,
+        })
+      } else if (actionType === 'delete') {
+        response = await postToScript('deleteUser', {
+          userId: item.payload?.userId,
+        })
+      }
+
+      if (response && response.success) {
+        await db.syncQueue.delete(item.id)
+        synced++
+      } else {
+        throw new Error(response?.error || 'Error al sincronizar usuario en Apps Script')
+      }
+    } catch (err) {
+      console.warn(`[Sync] Error al sincronizar usuario ${item.id}:`, err)
+      failed++
+      await db.syncQueue.update(item.id, {
+        intentos: (item.intentos || 0) + 1,
+        ultimoIntento: new Date().toISOString(),
+        error: err instanceof Error ? err.message : 'Error de sincronización',
+      })
+    }
+  }
+
+  return { synced, failed }
+}
+
+/**
  * Sincroniza las evidencias de cumplimiento pendientes hacia Google Apps Script (Drive y Sheets).
  */
 export async function syncCompletions(): Promise<{ synced: number; failed: number }> {
@@ -292,9 +339,10 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
 /**
  * Ejecuta una sincronización completa en orden:
  * 1. Descarga datos nuevos desde Google Apps Script (pull)
- * 2. Envía tareas modificadas (push tasks)
- * 3. Envía revisiones de admin (push reviews)
- * 4. Envía evidencias y fotos comprimidas (push completions)
+ * 2. Envía usuarios creados/modificados (push users)
+ * 3. Envía tareas modificadas (push tasks)
+ * 4. Envía revisiones de admin (push reviews)
+ * 5. Envía evidencias y fotos comprimidas (push completions)
  */
 export async function runFullSync(): Promise<{
   success: boolean
@@ -306,6 +354,7 @@ export async function runFullSync(): Promise<{
     await pullRemoteData()
 
     // 2. Push local pending changes in order
+    await syncUsers()
     await syncTasks()
     await syncReviews()
     await syncCompletions()
