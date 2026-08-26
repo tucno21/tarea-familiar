@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   CheckSquare,
   Camera,
+  Settings,
   RefreshCw,
   WifiOff,
   CloudCheck,
@@ -90,6 +91,7 @@ export const AppShell: FC = () => {
     { label: 'Tareas', href: '/admin/tareas', icon: CheckSquare },
     { label: 'Revisión', href: '/admin/revision', icon: Camera },
     { label: 'Historial', href: '/admin/historial', icon: History },
+    { label: 'Ajustes', href: '/admin/configuracion', icon: Settings },
   ]
 
   return (

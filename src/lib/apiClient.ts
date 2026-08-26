@@ -4,22 +4,45 @@ import axios from 'axios'
  * =========================================================================================
  * GOOGLE APPS SCRIPT WEB APP - COMUNICACIÓN SIN PREFLIGHT CORS (OPTIONS):
  * -----------------------------------------------------------------------------------------
- * Las aplicaciones Web de Google Apps Script (exec) NO responden correctamente a peticiones
- * de preflight CORS (método HTTP OPTIONS).
+ * Las aplicaciones Web de Google Apps Script (exec) NO responden a peticiones de preflight
+ * CORS (método HTTP OPTIONS).
  *
- * Para evitar que el navegador envíe una petición OPTIONS previa:
- * 1. La petición POST debe usar el header `Content-Type: text/plain;charset=utf-8`
- *    (considerado un "simple header" por la especificación CORS del W3C).
+ * Para evitar que el navegador envíe OPTIONS previa:
+ * 1. La petición POST usa `Content-Type: text/plain;charset=utf-8`.
  * 2. El cuerpo se serializa manualmente a cadena de texto con `JSON.stringify({ action, payload })`.
  * 3. El script de Google Apps Script recibe el texto plano y ejecuta `JSON.parse(e.postData.contents)`.
  * =========================================================================================
  */
 
-const baseURL = import.meta.env.VITE_APPS_SCRIPT_URL || ''
+export const APPS_SCRIPT_URL_STORAGE_KEY = 'family_tasks_apps_script_url'
+
+/**
+ * Obtiene la URL configurada para Apps Script (guardada por el Administrador en la app o fallback).
+ */
+export function getAppsScriptUrl(): string {
+  if (typeof window !== 'undefined') {
+    const saved = localStorage.getItem(APPS_SCRIPT_URL_STORAGE_KEY)
+    if (saved && saved.trim()) {
+      return saved.trim()
+    }
+  }
+  return import.meta.env.VITE_APPS_SCRIPT_URL || ''
+}
+
+/**
+ * Guarda o actualiza la URL de Google Apps Script ingresada por el Administrador.
+ */
+export function setAppsScriptUrl(url: string): void {
+  if (typeof window !== 'undefined') {
+    if (url && url.trim()) {
+      localStorage.setItem(APPS_SCRIPT_URL_STORAGE_KEY, url.trim())
+    } else {
+      localStorage.removeItem(APPS_SCRIPT_URL_STORAGE_KEY)
+    }
+  }
+}
 
 export const apiClient = axios.create({
-  baseURL,
-  // Using text/plain prevents CORS OPTIONS preflight in browsers
   headers: {
     'Content-Type': 'text/plain;charset=utf-8',
   },
@@ -40,10 +63,10 @@ export async function postToScript<T = unknown>(
   action: string,
   payload: Record<string, unknown> = {}
 ): Promise<ScriptResponse<T>> {
-  const currentBaseUrl = import.meta.env.VITE_APPS_SCRIPT_URL || apiClient.defaults.baseURL
+  const currentBaseUrl = getAppsScriptUrl()
 
   if (!currentBaseUrl) {
-    // Return mock successful offline fallback if no backend URL is configured
+    // Si no hay URL configurada, opera de forma local
     return {
       success: true,
       message: 'Modo local (sin backend remoto configurado)',

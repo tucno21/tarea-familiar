@@ -8,6 +8,7 @@ import {
   PlusCircle,
   TrendingUp,
   Users,
+  Settings,
   ArrowRight,
 } from 'lucide-react'
 import { useAdminStore, type ChildComplianceStats } from '@/features/admin'
@@ -168,7 +169,7 @@ export const AdminDashboardPage: FC = () => {
       </Card>
 
       {/* Quick Navigation Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="p-5 space-y-3 border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-2 font-bold text-sm text-gray-900 dark:text-white">
             <Camera className="w-4 h-4 text-amber-500" />
@@ -195,6 +196,21 @@ export const AdminDashboardPage: FC = () => {
           <Link to="/admin/historial" className="inline-block pt-1">
             <Button size="sm" variant="outline" className="gap-1.5 text-xs">
               Ver historial completo
+            </Button>
+          </Link>
+        </Card>
+
+        <Card className="p-5 space-y-3 border-gray-200 dark:border-gray-800">
+          <div className="flex items-center gap-2 font-bold text-sm text-gray-900 dark:text-white">
+            <Settings className="w-4 h-4 text-indigo-500" />
+            <h3>Configuración</h3>
+          </div>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Gestiona la URL de Google Apps Script, tutorial, y actualización de la PWA.
+          </p>
+          <Link to="/admin/configuracion" className="inline-block pt-1">
+            <Button size="sm" variant="outline" className="gap-1.5 text-xs">
+              Abrir ajustes
             </Button>
           </Link>
         </Card>

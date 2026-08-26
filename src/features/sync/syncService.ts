@@ -1,5 +1,5 @@
 import { db } from '@/db'
-import { postToScript } from '@/lib/apiClient'
+import { postToScript, getAppsScriptUrl } from '@/lib/apiClient'
 import type { Task, Completion, User } from '@/types'
 
 /**
@@ -177,10 +177,11 @@ export async function syncReviews(): Promise<{ synced: number; failed: number }>
  * y realiza un merge inteligente en Dexie.
  */
 export async function pullRemoteData(): Promise<{ success: boolean; message?: string }> {
-  if (!import.meta.env.VITE_APPS_SCRIPT_URL) {
+  const currentUrl = getAppsScriptUrl()
+  if (!currentUrl) {
     return {
       success: true,
-      message: 'Modo local activo (sin URL de Apps Script)',
+      message: 'Modo local activo (sin URL de Apps Script configurada)',
     }
   }
 

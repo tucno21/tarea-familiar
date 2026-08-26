@@ -12,6 +12,7 @@ const AdminTasksPage = lazy(() => import('@/pages/AdminTasksPage'))
 const AdminTaskFormPage = lazy(() => import('@/pages/AdminTaskFormPage'))
 const AdminReviewPage = lazy(() => import('@/pages/AdminReviewPage'))
 const AdminHistoryPage = lazy(() => import('@/pages/AdminHistoryPage'))
+const AdminSettingsPage = lazy(() => import('@/pages/AdminSettingsPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
 // Root Redirect Component according to role
@@ -97,6 +98,10 @@ export const router = createBrowserRouter([
           {
             path: '/admin/historial',
             element: <AdminHistoryPage />,
+          },
+          {
+            path: '/admin/configuracion',
+            element: <AdminSettingsPage />,
           },
         ],
       },
