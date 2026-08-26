@@ -206,18 +206,7 @@ function doPost(e) {
 
     if (action === "getCompletions") {
       const sheet = ss.getSheetByName("Completions");
-      const completions = sheetToObjects(sheet).map(c => {
-        let f = c.fecha;
-        if (f instanceof Date) {
-          f = Utilities.formatDate(f, Session.getScriptTimeZone() || "GMT", "yyyy-MM-dd");
-        } else if (typeof f === "string" && f.includes("T")) {
-          f = f.split("T")[0];
-        }
-        return {
-          ...c,
-          fecha: String(f || "")
-        };
-      });
+      const completions = sheetToObjects(sheet);
       return jsonResponse({ success: true, data: completions });
     }
 
@@ -327,7 +316,7 @@ function getOrCreateSheet(ss, name, headers, headerColor) {
 }
 
 function sheetToObjects(sheet) {
-  const data = sheet.getDataRange().getValues();
+  const data = sheet.getDataRange().getDisplayValues();
   if (data.length <= 1) return [];
   const headers = data[0];
   const rows = data.slice(1);
@@ -339,7 +328,7 @@ function sheetToObjects(sheet) {
 }
 
 function updateRowById(sheet, id, updates) {
-  const data = sheet.getDataRange().getValues();
+  const data = sheet.getDataRange().getDisplayValues();
   if (data.length <= 1) return;
   const headers = data[0];
   const idIndex = headers.indexOf("id");

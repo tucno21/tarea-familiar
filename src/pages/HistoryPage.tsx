@@ -3,6 +3,7 @@ import { Card } from '@/components/ui'
 import { History, Clock, CheckCircle2, XCircle, Image as ImageIcon } from 'lucide-react'
 import { db } from '@/db'
 import { useAuthStore } from '@/features/auth'
+import { formatDateTimeFriendly, isWithinDays } from '@/lib/utils'
 import type { Completion, Task } from '@/types'
 
 interface ChildHistoryEntry {
@@ -10,10 +11,9 @@ interface ChildHistoryEntry {
   task?: Task
 }
 
-// Vercel Best Practice: rendering-hoist-jsx / js-cache-property-access - Static status config hoisted
 const STATUS_CONFIG = {
   pendiente_revision: {
-    label: 'Pendiente de revisión',
+    label: 'En revisión',
     icon: Clock,
     colorClass: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900',
   },
@@ -30,8 +30,8 @@ const STATUS_CONFIG = {
 } as const
 
 export const HistoryPage: FC = () => {
-  // Vercel Best Practice: rerender-defer-reads - Select only userId
   const currentUserId = useAuthStore((s) => s.currentUser?.id)
+  const currentUsername = useAuthStore((s) => s.currentUser?.username?.toLowerCase())
   const [historyItems, setHistoryItems] = useState<ChildHistoryEntry[]>([])
   const [isLoading, setIsLoading] = useState(true)
 
@@ -40,24 +40,30 @@ export const HistoryPage: FC = () => {
       if (!currentUserId) return
       setIsLoading(true)
       try {
-        // Vercel Best Practice: async-parallel - Parallel queries
-        const [completions, tasks] = await Promise.all([
-          db.completions.where('userId').equals(currentUserId).toArray(),
+        const [allCompletions, tasks] = await Promise.all([
+          db.completions.toArray(),
           db.tasks.toArray(),
         ])
 
-        // Vercel Best Practice: js-index-maps - O(1) task Map lookup
+        // Filter completions for this user AND within last 7 days only
+        const userCompletions = allCompletions.filter((c) => {
+          const cUser = c.userId?.toLowerCase()
+          const isUser = c.userId === currentUserId || (currentUsername && cUser === currentUsername)
+          const isRecent = isWithinDays(c.fecha, 7)
+          return isUser && isRecent
+        })
+
         const taskMap = new Map(tasks.map((t) => [t.id, t]))
 
-        const entries: ChildHistoryEntry[] = completions.map((c) => ({
+        const entries: ChildHistoryEntry[] = userCompletions.map((c) => ({
           completion: c,
           task: taskMap.get(c.taskId),
         }))
 
         // Sort newest first
         entries.sort((a, b) => {
-          const timeA = new Date(`${a.completion.fecha}T${a.completion.horaCompletado || '00:00:00'}`).getTime()
-          const timeB = new Date(`${b.completion.fecha}T${b.completion.horaCompletado || '00:00:00'}`).getTime()
+          const timeA = new Date(`${cDate(a.completion.fecha)}T${cTime(a.completion.horaCompletado)}`).getTime()
+          const timeB = new Date(`${cDate(b.completion.fecha)}T${cTime(b.completion.horaCompletado)}`).getTime()
           return timeB - timeA
         })
 
@@ -70,20 +76,20 @@ export const HistoryPage: FC = () => {
     }
 
     loadHistory()
-  }, [currentUserId])
+  }, [currentUserId, currentUsername])
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 max-w-xl mx-auto">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3 pt-1">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Mi Historial</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Registro de todas tus tareas completadas y su revisión
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Mi Historial</h1>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Últimos 7 días de tareas enviadas y su revisión
           </p>
         </div>
-        <span className="text-xs font-semibold px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900">
-          {historyItems.length} registros
+        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900">
+          {historyItems.length} {historyItems.length === 1 ? 'registro' : 'registros'}
         </span>
       </div>
 
@@ -93,19 +99,19 @@ export const HistoryPage: FC = () => {
           <span>Cargando tu historial...</span>
         </div>
       ) : historyItems.length > 0 ? (
-        <div className="grid grid-cols-1 gap-3.5">
+        <div className="space-y-2.5">
           {historyItems.map((entry) => (
             <ChildHistoryCard key={entry.completion.id} entry={entry} />
           ))}
         </div>
       ) : (
-        <Card className="p-12 text-center space-y-3 border-dashed border-gray-300 dark:border-gray-800">
-          <div className="w-14 h-14 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-600 flex items-center justify-center mx-auto">
-            <History className="w-7 h-7" />
+        <Card className="p-8 text-center space-y-2 border-dashed border-gray-200 dark:border-gray-800">
+          <div className="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-600 flex items-center justify-center mx-auto">
+            <History className="w-6 h-6" />
           </div>
           <div className="space-y-1">
-            <h3 className="font-semibold text-base text-gray-900 dark:text-white">
-              Aún no tienes historial de tareas
+            <h3 className="font-bold text-sm text-gray-900 dark:text-white">
+              Sin registros en los últimos 7 días
             </h3>
             <p className="text-xs text-gray-400 max-w-xs mx-auto">
               A medida que completes tus tareas con fotos, se irán registrando aquí con su estado de aprobación.
@@ -117,7 +123,19 @@ export const HistoryPage: FC = () => {
   )
 }
 
-// Vercel Best Practice: rerender-memo - Memoize list items
+function cDate(f: unknown) {
+  const str = String(f || '').split('T')[0]
+  return str || '2000-01-01'
+}
+
+function cTime(h: unknown) {
+  if (!h) return '00:00:00'
+  const str = String(h)
+  if (str.includes('T')) return str.split('T')[1].split('.')[0]
+  return str
+}
+
+// Memoized Card Item
 const ChildHistoryCard = memo<{ entry: ChildHistoryEntry }>(({ entry }) => {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [showFullPhoto, setShowFullPhoto] = useState(false)
@@ -144,14 +162,14 @@ const ChildHistoryCard = memo<{ entry: ChildHistoryEntry }>(({ entry }) => {
   const StatusIcon = currentStatus.icon
 
   return (
-    <Card className="p-4 border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xs space-y-3">
+    <Card className="p-3.5 sm:p-4 border-gray-200/80 dark:border-gray-800/80 bg-white dark:bg-gray-900 shadow-xs space-y-2.5">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3.5 min-w-0">
+        <div className="flex items-center gap-3 min-w-0">
           {photoUrl ? (
             <button
               type="button"
               onClick={() => setShowFullPhoto(true)}
-              className="relative shrink-0 w-12 h-12 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 group hover:ring-2 hover:ring-blue-500 transition-all"
+              className="relative shrink-0 w-11 h-11 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 group hover:ring-2 hover:ring-blue-500 active:scale-95 transition-all shadow-2xs"
               title="Ver foto de evidencia"
             >
               <img
@@ -161,33 +179,31 @@ const ChildHistoryCard = memo<{ entry: ChildHistoryEntry }>(({ entry }) => {
               />
             </button>
           ) : (
-            <div className="shrink-0 w-12 h-12 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-400">
-              <ImageIcon className="w-5 h-5" />
+            <div className="shrink-0 w-11 h-11 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-400">
+              <ImageIcon className="w-4.5 h-4.5" />
             </div>
           )}
 
           <div className="min-w-0 space-y-0.5">
-            <h4 className="font-bold text-sm text-gray-900 dark:text-white truncate">
+            <h4 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white truncate">
               {task?.titulo || 'Tarea'}
             </h4>
-            <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-              <span>{completion.fecha}</span>
-              <span>•</span>
-              <span>{completion.horaCompletado}</span>
-            </div>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+              {formatDateTimeFriendly(completion.fecha, completion.horaCompletado)}
+            </p>
           </div>
         </div>
 
         <span
-          className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${currentStatus.colorClass}`}
+          className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${currentStatus.colorClass}`}
         >
-          <StatusIcon className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">{currentStatus.label}</span>
+          <StatusIcon className="w-3 h-3" />
+          <span>{currentStatus.label}</span>
         </span>
       </div>
 
       {completion.estado === 'rechazado' && completion.comentarioAdmin ? (
-        <div className="p-2.5 rounded-lg bg-red-50/70 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-xs text-red-700 dark:text-red-300">
+        <div className="p-2 rounded-lg bg-red-50/70 dark:bg-red-950/30 border border-red-200 dark:border-red-900/60 text-xs text-red-700 dark:text-red-300">
           <span className="font-semibold">Comentario de Papá:</span> {completion.comentarioAdmin}
         </div>
       ) : null}

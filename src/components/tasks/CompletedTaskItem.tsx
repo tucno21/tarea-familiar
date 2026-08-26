@@ -1,6 +1,7 @@
 import { useState, useEffect, memo, type FC } from 'react'
 import { Card } from '@/components/ui'
 import { Clock, CheckCircle2, XCircle, Image as ImageIcon } from 'lucide-react'
+import { formatTimeOnly } from '@/lib/utils'
 import type { Task, Completion } from '@/types'
 
 interface CompletedTaskItemProps {
@@ -79,7 +80,7 @@ export const CompletedTaskItem: FC<CompletedTaskItemProps> = memo(({ task, compl
                 {task.titulo}
               </h4>
               <p className="text-[11px] text-gray-400">
-                Enviada {completion.horaCompletado}
+                Enviada a las {formatTimeOnly(completion.horaCompletado)}
               </p>
             </div>
           </div>

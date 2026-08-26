@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useAdminStore, type EnrichedCompletion } from '@/features/admin'
 import { format, startOfWeek, startOfMonth } from 'date-fns'
+import { formatDateTimeFriendly } from '@/lib/utils'
 
 // Vercel Best Practice: rendering-hoist-jsx - Hoist static configuration
 const STATUS_CONFIG = {
@@ -38,10 +39,10 @@ export const AdminHistoryPage: FC = () => {
   const loadHijos = useAdminStore((s) => s.loadHijos)
   const isLoading = useAdminStore((s) => s.isLoading)
 
-  // Filters
+  // Filters (default to last 7 days)
   const [selectedHijo, setSelectedHijo] = useState<string>('all')
   const [selectedEstado, setSelectedEstado] = useState<string>('all')
-  const [selectedDateRange, setSelectedDateRange] = useState<'all' | 'today' | 'week' | 'month'>('all')
+  const [selectedDateRange, setSelectedDateRange] = useState<'all' | 'today' | 'week' | 'month'>('week')
 
   useEffect(() => {
     loadAllCompletions()
@@ -246,13 +247,12 @@ const HistoryRowCard = memo<{ item: EnrichedCompletion }>(({ item }) => {
             <h4 className="font-bold text-sm text-gray-900 dark:text-white truncate">
               {task?.titulo || 'Tarea sin título'}
             </h4>
-            <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400 flex-wrap">
-              <span className="font-medium text-gray-700 dark:text-gray-300">
+            <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 flex-wrap">
+              <span className="font-semibold text-gray-800 dark:text-gray-200">
                 {user?.nombre || 'Hijo'}
               </span>
               <span>•</span>
-              <span>{completion.fecha}</span>
-              <span>{completion.horaCompletado}</span>
+              <span>{formatDateTimeFriendly(completion.fecha, completion.horaCompletado)}</span>
             </div>
           </div>
         </div>

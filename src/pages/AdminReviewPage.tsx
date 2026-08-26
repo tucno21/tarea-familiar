@@ -4,12 +4,11 @@ import {
   Camera,
   CheckCircle2,
   XCircle,
-  Calendar,
-  Clock,
   ShieldCheck,
   X,
 } from 'lucide-react'
 import { useAdminStore, type EnrichedCompletion } from '@/features/admin'
+import { formatDateTimeFriendly } from '@/lib/utils'
 
 export const AdminReviewPage: FC = () => {
   // Vercel Best Practice: rerender-defer-reads - Selectors
@@ -244,14 +243,9 @@ const ReviewCard = memo<{
           </div>
 
           <div className="text-right text-[11px] text-gray-400">
-            <div className="flex items-center justify-end gap-1">
-              <Calendar className="w-3 h-3" />
-              <span>{completion.fecha}</span>
-            </div>
-            <div className="flex items-center justify-end gap-1">
-              <Clock className="w-3 h-3" />
-              <span>{completion.horaCompletado}</span>
-            </div>
+            <span className="font-medium text-gray-600 dark:text-gray-300 block">
+              {formatDateTimeFriendly(completion.fecha, completion.horaCompletado)}
+            </span>
           </div>
         </div>
 

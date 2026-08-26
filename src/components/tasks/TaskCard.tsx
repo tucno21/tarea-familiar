@@ -11,6 +11,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react'
+import { formatTimeOnly } from '@/lib/utils'
 import type { Task, Completion } from '@/types'
 
 interface TaskCardProps {
@@ -135,7 +136,7 @@ export const TaskCard: FC<TaskCardProps> = memo(({ task, completion, onComplete 
                     <StatusIcon className="w-3 h-3" />
                     <span>{statusConfig.label}</span>
                     <span className="text-gray-400 font-normal">
-                      · {completion.horaCompletado}
+                      · {formatTimeOnly(completion.horaCompletado)}
                     </span>
                   </span>
                 ) : (
