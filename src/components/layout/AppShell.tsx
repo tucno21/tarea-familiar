@@ -219,18 +219,18 @@ export const AppShell: FC = () => {
                 !isOnline
                   ? 'Sin conexión (Modo offline)'
                   : pendingCount > 0
-                  ? `${pendingCount} cambio(s) pendientes. Toca para sincronizar.`
-                  : 'Todo sincronizado. Toca para actualizar.'
+                    ? `${pendingCount} cambio(s) pendientes. Toca para sincronizar.`
+                    : 'Todo sincronizado. Toca para actualizar.'
               }
               className={cn(
                 'flex items-center gap-1 text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 rounded-full border transition-all active:scale-95 font-medium',
                 !isOnline
                   ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 border-gray-200 dark:border-gray-700'
                   : isSyncing
-                  ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 border-blue-200 dark:border-blue-800'
-                  : pendingCount > 0
-                  ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
-                  : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                    ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 border-blue-200 dark:border-blue-800'
+                    : pendingCount > 0
+                      ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                      : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
               )}
             >
               {isSyncing ? (
@@ -247,10 +247,10 @@ export const AppShell: FC = () => {
                 {isSyncing
                   ? 'Sincronizando'
                   : !isOnline
-                  ? 'Offline'
-                  : pendingCount > 0
-                  ? `${pendingCount} pend.`
-                  : 'Sincronizado'}
+                    ? 'Offline'
+                    : pendingCount > 0
+                      ? `${pendingCount} pend.`
+                      : 'Sincronizado'}
               </span>
             </button>
 
@@ -449,7 +449,7 @@ export const AppShell: FC = () => {
       ) : null}
 
       {/* 3. MAIN CONTENT AREA */}
-      <main className="flex-1 max-w-4xl w-full mx-auto p-3.5 sm:p-5 pb-24">
+      <main className="flex-1 max-w-4xl w-full mx-auto p-3.5 sm:p-5 pb-28 sm:pb-30">
         <Suspense
           fallback={
             <div className="min-h-[50vh] flex flex-col items-center justify-center">
