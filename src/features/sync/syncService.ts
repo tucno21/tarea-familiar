@@ -1,6 +1,6 @@
 import { db, hashPassword } from '@/db'
 import { postToScript, getAppsScriptUrl } from '@/lib/apiClient'
-import type { Task, Completion, User } from '@/types'
+import type { Task, Completion, User, StarTransaction } from '@/types'
 
 /**
  * Convierte un objeto Blob de imagen a una cadena Base64 para enviarla en JSON a Apps Script.
@@ -266,7 +266,59 @@ export async function syncReviews(): Promise<{ synced: number; failed: number }>
 }
 
 /**
- * Descarga datos remotos desde Google Sheets ('getUsers', 'getTasks', 'getCompletions')
+ * Sincroniza las transacciones de estrellas pendientes hacia Google Apps Script (hoja StarTransactions).
+ */
+export async function syncStarTransactions(): Promise<{ synced: number; failed: number }> {
+  let synced = 0
+  let failed = 0
+
+  const items = await db.syncQueue
+    .where('tipo')
+    .equals('starTransaction')
+    .toArray()
+
+  for (const item of items) {
+    try {
+      const tx = item.payload?.transaction as StarTransaction
+      if (!tx || !tx.id) {
+        await db.syncQueue.delete(item.id)
+        continue
+      }
+
+      const response = await postToScript('createStarTransaction', {
+        id: tx.id,
+        userId: tx.userId,
+        tipo: tx.tipo,
+        cantidad: tx.cantidad,
+        motivo: tx.motivo,
+        completionId: tx.completionId || '',
+        fecha: normalizeDateString(tx.fecha),
+        createdAt: tx.createdAt,
+      })
+
+      if (response && response.success) {
+        await db.starTransactions.update(tx.id, { sincronizado: true })
+        await db.syncQueue.delete(item.id)
+        synced++
+      } else {
+        throw new Error(response?.error || 'Error al guardar transacción de estrellas en Apps Script')
+      }
+    } catch (err) {
+      console.warn(`[Sync] Error al sincronizar transacción de estrellas ${item.id}:`, err)
+      failed++
+      await db.syncQueue.update(item.id, {
+        intentos: (item.intentos || 0) + 1,
+        ultimoIntento: new Date().toISOString(),
+        error: err instanceof Error ? err.message : 'Error de sincronización',
+      })
+    }
+  }
+
+  return { synced, failed }
+}
+
+/**
+ * Descarga datos remotos desde Google Sheets ('getUsers', 'getTasks', 'getCompletions', 'getStarTransactions')
  * y realiza un merge inteligente en Dexie.
  */
 export async function pullRemoteData(): Promise<{ success: boolean; message?: string }> {
@@ -397,6 +449,7 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
               remoteTask.requiereFoto === undefined || String(remoteTask.requiereFoto).trim() === ''
                 ? true
                 : remoteTask.requiereFoto === true || String(remoteTask.requiereFoto).toLowerCase() === 'true',
+            estrellas: Math.max(1, Math.min(5, Number(remoteTask.estrellas) || 1)),
             diasSemana: Array.isArray(parsedDias) ? parsedDias : undefined,
           })
         }
@@ -446,6 +499,35 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
       }
     }
 
+    // 4. Pull Star Transactions
+    const starsResp = await postToScript<StarTransaction[]>('getStarTransactions')
+    if (!starsResp.success) {
+      throw new Error(starsResp.error || 'No se pudieron obtener las estrellas desde Google Sheets.')
+    }
+
+    if (Array.isArray(starsResp.data)) {
+      const pendingStarSyncs = await db.syncQueue.where('tipo').equals('starTransaction').toArray()
+      const pendingStarIds = new Set(
+        pendingStarSyncs.map((item) => item.payload?.transaction?.id).filter(Boolean)
+      )
+
+      for (const remoteStar of starsResp.data) {
+        if (remoteStar && remoteStar.id) {
+          if (pendingStarIds.has(remoteStar.id)) {
+            continue
+          }
+
+          const cleanFecha = normalizeDateString(remoteStar.fecha)
+          await db.starTransactions.put({
+            ...remoteStar,
+            fecha: cleanFecha,
+            cantidad: Number(remoteStar.cantidad) || 0,
+            sincronizado: true,
+          })
+        }
+      }
+    }
+
     return { success: true }
   } catch (err) {
     console.warn('[Sync] Error en pullRemoteData:', err)
@@ -462,7 +544,8 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
  * 2. Envía tareas modificadas/creadas (push tasks)
  * 3. Envía revisiones de admin (push reviews)
  * 4. Envía evidencias y fotos comprimidas (push completions)
- * 5. Descarga datos actualizados desde Google Apps Script (pull)
+ * 5. Envía transacciones de estrellas (push stars)
+ * 6. Descarga datos actualizados desde Google Apps Script (pull)
  */
 export async function runFullSync(): Promise<{
   success: boolean
@@ -489,6 +572,11 @@ export async function runFullSync(): Promise<{
     const cResult = await syncCompletions()
     if (cResult.failed > 0) {
       throw new Error(`Falló el envío de ${cResult.failed} evidencia(s) a Google Sheets.`)
+    }
+
+    const sResult = await syncStarTransactions()
+    if (sResult.failed > 0) {
+      throw new Error(`Falló el envío de ${sResult.failed} transacción(es) de estrellas a Google Sheets.`)
     }
 
     // 2. PULL remote data AFTER local changes have been successfully committed to Sheets

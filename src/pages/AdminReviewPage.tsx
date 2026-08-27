@@ -6,6 +6,7 @@ import {
   XCircle,
   ShieldCheck,
   X,
+  Star,
 } from 'lucide-react'
 import { useAdminStore, type EnrichedCompletion } from '@/features/admin'
 import { formatDateTimeFriendly } from '@/lib/utils'
@@ -233,9 +234,15 @@ const ReviewCard = memo<{
               {user?.nombre.charAt(0).toUpperCase() || 'H'}
             </div>
             <div>
-              <h3 className="font-bold text-sm text-gray-900 dark:text-white">
-                {user?.nombre || 'Hijo'}
-              </h3>
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-sm text-gray-900 dark:text-white">
+                  {user?.nombre || 'Hijo'}
+                </h3>
+                <span className="text-xs font-bold text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-900 flex items-center gap-1">
+                  <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                  <span>+{task?.estrellas || 1} ⭐</span>
+                </span>
+              </div>
               <p className="text-xs font-semibold text-blue-600 dark:text-blue-400">
                 {task?.titulo || 'Tarea'}
               </p>

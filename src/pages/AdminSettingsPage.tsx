@@ -109,8 +109,13 @@ function setupInitialSheets() {
 
   // 3. Pestaña Completions
   getOrCreateSheet(ss, "Completions", [
-    "id", "taskId", "userId", "fecha", "horaCompletado", "fotoRemotaUrl", "estado", "comentarioAdmin", "createdAt", "tituloActividadExtra"
+    "id", "taskId", "userId", "fecha", "horaCompletado", "fotoRemotaUrl", "estado", "comentarioAdmin", "createdAt", "tituloActividadExtra", "estrellasGanadas"
   ], "#059669");
+
+  // 4. Pestaña StarTransactions
+  getOrCreateSheet(ss, "StarTransactions", [
+    "id", "userId", "tipo", "cantidad", "motivo", "fecha", "createdAt", "completionId"
+  ], "#f59e0b");
 
   // Eliminar Hoja 1 por defecto si existe y está vacía
   const defaultSheet = ss.getSheetByName("Hoja 1") || ss.getSheetByName("Sheet1");
@@ -387,6 +392,55 @@ function doPost(e) {
         estado: payload.estado,
         comentarioAdmin: payload.comentarioAdmin || ""
       });
+      return jsonResponse({ success: true });
+    }
+
+    if (action === "getStarTransactions") {
+      const sheet = ss.getSheetByName("StarTransactions");
+      const stars = sheetToObjects(sheet);
+      return jsonResponse({ success: true, data: stars });
+    }
+
+    if (action === "createStarTransaction") {
+      const sheet = ss.getSheetByName("StarTransactions");
+      const data = sheet.getDataRange().getDisplayValues();
+      let existingRow = -1;
+      let idIndex = -1;
+
+      if (data.length > 0) {
+        idIndex = data[0].indexOf("id");
+        if (idIndex !== -1 && payload.id) {
+          for (let i = 1; i < data.length; i++) {
+            if (data[i][idIndex] === payload.id) {
+              existingRow = i + 1;
+              break;
+            }
+          }
+        }
+      }
+
+      if (existingRow !== -1) {
+        updateRowById(sheet, payload.id, {
+          userId: payload.userId,
+          tipo: payload.tipo,
+          cantidad: payload.cantidad,
+          motivo: payload.motivo,
+          fecha: payload.fecha,
+          completionId: payload.completionId || ""
+        });
+      } else {
+        sheet.appendRow([
+          payload.id,
+          payload.userId,
+          payload.tipo,
+          payload.cantidad,
+          payload.motivo,
+          payload.fecha,
+          payload.createdAt || new Date().toISOString(),
+          payload.completionId || ""
+        ]);
+      }
+
       return jsonResponse({ success: true });
     }
 

@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { User, Task, Completion, SyncQueueItem } from '@/types'
+import type { User, Task, Completion, StarTransaction, SyncQueueItem } from '@/types'
 
 /**
  * =========================================================================================
@@ -28,6 +28,7 @@ export class AppDatabase extends Dexie {
   users!: EntityTable<User, 'id'>
   tasks!: EntityTable<Task, 'id'>
   completions!: EntityTable<Completion, 'id'>
+  starTransactions!: EntityTable<StarTransaction, 'id'>
   syncQueue!: EntityTable<SyncQueueItem, 'id'>
 
   constructor() {
@@ -39,7 +40,16 @@ export class AppDatabase extends Dexie {
       completions: 'id, taskId, userId, fecha, estado, sincronizado, [userId+fecha], [taskId+fecha]',
       syncQueue: 'id, tipo, intentos',
     })
+
+    this.version(2).stores({
+      users: 'id, username, role',
+      tasks: 'id, asignadoA, activo, frecuencia',
+      completions: 'id, taskId, userId, fecha, estado, sincronizado, [userId+fecha], [taskId+fecha]',
+      starTransactions: 'id, userId, tipo, fecha, completionId, createdAt',
+      syncQueue: 'id, tipo, intentos',
+    })
   }
 }
 
 export const db = new AppDatabase()
+

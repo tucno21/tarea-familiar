@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { db, hashPassword } from '@/db'
 import { isTaskAssignedToChild } from '@/lib/utils'
 import { useAuthStore } from '@/features/auth'
+import { awardStarsForCompletion } from '@/features/stars'
 import type { Task, Completion, User, SyncQueueItem, Frequency } from '@/types'
 
 export interface EnrichedCompletion {
@@ -65,6 +66,7 @@ interface AdminState {
     diasSemana?: number[]
     asignadoA: string | string[]
     requiereFoto?: boolean
+    estrellas?: number
   }) => Promise<{ success: boolean; taskId?: string; error?: string }>
   updateTask: (
     id: string,
@@ -366,6 +368,7 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         asignadoA: data.asignadoA,
         activo: true,
         requiereFoto: data.requiereFoto !== false,
+        estrellas: Math.max(1, Math.min(5, data.estrellas || 1)),
         createdAt: now,
         updatedAt: now,
       }
@@ -527,16 +530,48 @@ export const useAdminStore = create<AdminState>((set, get) => ({
 
   approveCompletion: async (completionId) => {
     try {
+      const comp = await db.completions.get(completionId)
+      let taskTitle = 'Actividad'
+      let estrellas = 1
+
+      if (comp) {
+        if (comp.taskId) {
+          const t = await db.tasks.get(comp.taskId)
+          if (t) {
+            taskTitle = t.titulo
+            estrellas = Math.max(1, Math.min(5, t.estrellas || 1))
+          }
+        }
+        if (comp.tituloActividadExtra) {
+          taskTitle = comp.tituloActividadExtra
+        }
+
+        // Award stars transaction for the child
+        await awardStarsForCompletion(
+          completionId,
+          comp.userId,
+          estrellas,
+          taskTitle,
+          comp.fecha
+        )
+      }
+
       const syncItem: SyncQueueItem = {
         id: `sync-review-appr-${completionId}-${Date.now()}`,
         tipo: 'completion',
-        payload: { action: 'review', completionId, estado: 'aprobado' },
+        payload: {
+          action: 'review',
+          completionId,
+          estado: 'aprobado',
+          estrellasGanadas: estrellas,
+        },
         intentos: 0,
       }
 
       await Promise.all([
         db.completions.update(completionId, {
           estado: 'aprobado',
+          estrellasGanadas: estrellas,
           sincronizado: false,
         }),
         db.syncQueue.add(syncItem),

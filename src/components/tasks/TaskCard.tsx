@@ -11,6 +11,7 @@ import {
   Sparkles,
   Check,
   X,
+  Star,
 } from 'lucide-react'
 import { formatTimeOnly } from '@/lib/utils'
 import type { Task, Completion } from '@/types'
@@ -125,6 +126,12 @@ export const TaskCard: FC<TaskCardProps> = memo(({ task, completion, onComplete 
 
               {/* Badges / Timestamps */}
               <div className="flex items-center gap-2 pt-0.5 flex-wrap text-[11px]">
+                {/* Star Reward Badge */}
+                <span className="inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-900/60">
+                  <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                  <span>+{task.estrellas || 1}</span>
+                </span>
+
                 {completion?.tituloActividadExtra || task.id.startsWith('extra-') ? (
                   <span className="inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/60">
                     <Sparkles className="w-3 h-3 text-amber-500" />

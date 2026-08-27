@@ -1,26 +1,36 @@
 import { useState, useEffect, type FC } from 'react'
 import { Link } from 'react-router-dom'
-import { Card } from '@/components/ui'
+import { Card, Button } from '@/components/ui'
 import {
   Camera,
   CheckSquare,
   TrendingUp,
   Users,
   ArrowRight,
+  Star,
 } from 'lucide-react'
 import { useAdminStore, type ChildComplianceStats } from '@/features/admin'
+import { useStarStore } from '@/features/stars'
+import { StarAdjustmentModal } from '@/components/stars'
+import type { User } from '@/types'
 
 export const AdminDashboardPage: FC = () => {
-  const { tasks, pendingCompletions, loadTasks, loadPendingCompletions, getWeeklyStats } =
+  const { tasks, pendingCompletions, hijos, loadTasks, loadPendingCompletions, loadHijos, getWeeklyStats } =
     useAdminStore()
 
+  const { summaries, loadAllChildrenStars } = useStarStore()
   const [weeklyStats, setWeeklyStats] = useState<ChildComplianceStats[]>([])
+  const [selectedChildForStars, setSelectedChildForStars] = useState<User | null>(null)
 
   useEffect(() => {
     loadTasks()
     loadPendingCompletions()
-    getWeeklyStats().then(setWeeklyStats)
-  }, [loadTasks, loadPendingCompletions, getWeeklyStats])
+    loadHijos()
+    getWeeklyStats().then((stats) => {
+      setWeeklyStats(stats)
+      loadAllChildrenStars(stats.map((s) => s.userId))
+    })
+  }, [loadTasks, loadPendingCompletions, loadHijos, getWeeklyStats, loadAllChildrenStars])
 
   const activeTasksCount = tasks.filter((t) => t.activo).length
   const pendingReviewCount = pendingCompletions.length
@@ -122,14 +132,20 @@ export const AdminDashboardPage: FC = () => {
                 className="p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 space-y-2.5"
               >
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold text-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold text-xs shrink-0">
                       {stat.userName.charAt(0).toUpperCase()}
                     </div>
-                    <div>
-                      <h3 className="font-semibold text-sm text-gray-900 dark:text-white">
-                        {stat.userName}
-                      </h3>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-sm text-gray-900 dark:text-white truncate">
+                          {stat.userName}
+                        </h3>
+                        <span className="text-xs font-bold text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-900 flex items-center gap-1 shrink-0">
+                          <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                          <span>{summaries[stat.userId]?.saldoActual ?? 0} ⭐</span>
+                        </span>
+                      </div>
                       <p className="text-[11px] text-gray-400">
                         {stat.totalApproved} aprobadas · {stat.totalPendingReview} por revisar ·{' '}
                         {stat.totalRejected} rechazadas
@@ -137,9 +153,25 @@ export const AdminDashboardPage: FC = () => {
                     </div>
                   </div>
 
-                  <span className="text-base font-black text-gray-900 dark:text-white">
-                    {stat.compliancePercentage}%
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const matchedHijo = hijos.find((h) => h.id === stat.userId)
+                        if (matchedHijo) {
+                          setSelectedChildForStars(matchedHijo)
+                        }
+                      }}
+                      className="text-xs gap-1 py-1 px-2.5 h-auto text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                    >
+                      <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                      <span className="hidden sm:inline">Estrellas</span>
+                    </Button>
+                    <span className="text-base font-black text-gray-900 dark:text-white">
+                      {stat.compliancePercentage}%
+                    </span>
+                  </div>
                 </div>
 
                 {/* Progress Bar */}
@@ -160,6 +192,18 @@ export const AdminDashboardPage: FC = () => {
           </div>
         )}
       </Card>
+
+      {/* Star Adjustment Modal */}
+      {selectedChildForStars ? (
+        <StarAdjustmentModal
+          isOpen={Boolean(selectedChildForStars)}
+          onClose={() => {
+            setSelectedChildForStars(null)
+            loadAllChildrenStars(weeklyStats.map((s) => s.userId))
+          }}
+          child={selectedChildForStars}
+        />
+      ) : null}
     </div>
   )
 }

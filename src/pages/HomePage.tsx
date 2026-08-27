@@ -1,11 +1,13 @@
 import { useState, useEffect, useMemo, useCallback, lazy, Suspense, type FC } from 'react'
 import { Card } from '@/components/ui'
-import { Sparkles, CheckCheck, ListTodo } from 'lucide-react'
+import { Sparkles, CheckCheck, ListTodo, Star } from 'lucide-react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { useAuthStore } from '@/features/auth'
 import { useTaskStore } from '@/features/tasks'
+import { useStarStore } from '@/features/stars'
 import { TaskCard } from '@/components/tasks'
+import { ChildStarModal } from '@/components/stars'
 import { cn } from '@/lib/utils'
 import type { Task, Completion } from '@/types'
 
@@ -27,9 +29,12 @@ export const HomePage: FC = () => {
   const loadTodayTasks = useTaskStore((s) => s.loadTodayTasks)
   const completeTask = useTaskStore((s) => s.completeTask)
 
+  const { summaries, transactions, loadChildStars } = useStarStore()
+
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false)
   const [isExtraModalOpen, setIsExtraModalOpen] = useState(false)
+  const [isStarModalOpen, setIsStarModalOpen] = useState(false)
 
   // Memoize formatted date
   const todayFormatted = useMemo(
@@ -40,8 +45,9 @@ export const HomePage: FC = () => {
   useEffect(() => {
     if (currentUser?.id) {
       loadTodayTasks(currentUser.id)
+      loadChildStars(currentUser.id)
     }
-  }, [currentUser?.id, loadTodayTasks])
+  }, [currentUser?.id, loadTodayTasks, loadChildStars])
 
   const handleTaskAction = useCallback(
     async (task: Task) => {
@@ -137,15 +143,29 @@ export const HomePage: FC = () => {
         )}
       </div>
 
-      {/* 2.5. EXTRA SPONTANEOUS ACTIVITY ACTION BUTTON */}
-      <button
-        type="button"
-        onClick={() => setIsExtraModalOpen(true)}
-        className="w-full py-2.5 px-4 rounded-xl border border-dashed border-amber-300 dark:border-amber-800/80 bg-amber-50/50 dark:bg-amber-950/20 hover:bg-amber-100/60 dark:hover:bg-amber-900/30 active:bg-amber-100/90 dark:active:bg-amber-900/50 text-amber-800 dark:text-amber-300 flex items-center justify-center gap-2 text-xs sm:text-sm font-bold shadow-2xs transition-all duration-150 active:scale-[0.98] outline-none focus:outline-none select-none"
-      >
-        <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-        <span>+ Registrar Actividad Extra</span>
-      </button>
+      {/* 2. ACTION ROW: STARS PILL & EXTRA ACTIVITY BUTTON */}
+      <div className="flex items-center gap-2.5">
+        {currentUser && (
+          <button
+            type="button"
+            onClick={() => setIsStarModalOpen(true)}
+            className="py-2.5 px-3.5 rounded-xl border border-amber-300 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 active:bg-amber-100/90 dark:active:bg-amber-900/60 text-amber-800 dark:text-amber-300 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-black shadow-2xs transition-all duration-150 active:scale-[0.98] outline-none focus:outline-none select-none shrink-0"
+            title="Ver estadísticas de estrellas y logros"
+          >
+            <Star className="w-4 h-4 text-amber-500 fill-amber-500 shrink-0" />
+            <span>{summaries[currentUser.id]?.ganadasHoy ?? 0}</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setIsExtraModalOpen(true)}
+          className="flex-1 py-2.5 px-4 rounded-xl border border-dashed border-amber-300 dark:border-amber-800/80 bg-amber-50/50 dark:bg-amber-950/20 hover:bg-amber-100/60 dark:hover:bg-amber-900/30 active:bg-amber-100/90 dark:active:bg-amber-900/50 text-amber-800 dark:text-amber-300 flex items-center justify-center gap-2 text-xs sm:text-sm font-bold shadow-2xs transition-all duration-150 active:scale-[0.98] outline-none focus:outline-none select-none truncate"
+        >
+          <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
+          <span className="truncate">+ Registrar Actividad Extra</span>
+        </button>
+      </div>
 
       {/* Loading state */}
       {isLoading ? (
@@ -217,6 +237,28 @@ export const HomePage: FC = () => {
             userId={currentUser.id}
           />
         </Suspense>
+      ) : null}
+
+      {/* Child Star Rewards Details Modal */}
+      {isStarModalOpen && currentUser ? (
+        <ChildStarModal
+          isOpen={isStarModalOpen}
+          onClose={() => setIsStarModalOpen(false)}
+          summary={
+            summaries[currentUser.id] || {
+              userId: currentUser.id,
+              saldoActual: 0,
+              ganadasHoy: 0,
+              ganadasSemana: 0,
+              ganadasMes: 0,
+              totalHistorico: 0,
+              penalidadesMes: 0,
+              canjesRealizados: 0,
+            }
+          }
+          transactions={transactions[currentUser.id] || []}
+          childName={currentUser.nombre}
+        />
       ) : null}
     </div>
   )

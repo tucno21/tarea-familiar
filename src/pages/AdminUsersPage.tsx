@@ -10,9 +10,12 @@ import {
   X,
   Palette,
   AlertTriangle,
+  Star,
 } from 'lucide-react'
 import { useAdminStore } from '@/features/admin'
 import { useSyncStore } from '@/features/sync'
+import { useStarStore } from '@/features/stars'
+import { StarAdjustmentModal } from '@/components/stars'
 import type { User } from '@/types'
 
 const AVATAR_COLORS = [
@@ -39,11 +42,14 @@ export const AdminUsersPage: FC = () => {
     updateAdminProfile,
   } = useAdminStore()
 
+  const { summaries, loadAllChildrenStars } = useStarStore()
+
   // Modal States
   const [showAdminModal, setShowAdminModal] = useState(false)
   const [showCreateChildModal, setShowCreateChildModal] = useState(false)
   const [editingChild, setEditingChild] = useState<User | null>(null)
   const [deletingChild, setDeletingChild] = useState<User | null>(null)
+  const [starChild, setStarChild] = useState<User | null>(null)
 
   // Form States - Admin Profile
   const [adminNombre, setAdminNombre] = useState('')
@@ -69,6 +75,12 @@ export const AdminUsersPage: FC = () => {
   useEffect(() => {
     loadUsers()
   }, [loadUsers])
+
+  useEffect(() => {
+    if (hijos.length > 0) {
+      loadAllChildrenStars(hijos.map((h) => h.id))
+    }
+  }, [hijos, loadAllChildrenStars])
 
   // Open Admin Profile Modal
   const handleOpenAdminModal = () => {
@@ -308,9 +320,15 @@ export const AdminUsersPage: FC = () => {
                   </div>
 
                   <div className="min-w-0 space-y-0.5">
-                    <h3 className="font-bold text-sm text-gray-900 dark:text-white truncate">
-                      {hijo.nombre}
-                    </h3>
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-bold text-sm text-gray-900 dark:text-white truncate">
+                        {hijo.nombre}
+                      </h3>
+                      <span className="text-xs font-bold text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-900 flex items-center gap-1 shrink-0">
+                        <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                        <span>{summaries[hijo.id]?.saldoActual ?? 0} ⭐</span>
+                      </span>
+                    </div>
                     <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                       Usuario: <strong className="text-gray-700 dark:text-gray-200">@{hijo.username}</strong>
                     </p>
@@ -322,6 +340,16 @@ export const AdminUsersPage: FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setStarChild(hijo)}
+                    className="p-2 h-8 w-8 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 border-amber-200 dark:border-amber-900/60"
+                    title="Gestionar / Canjear estrellas"
+                  >
+                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                  </Button>
+
                   <Button
                     variant="outline"
                     size="sm"
@@ -690,6 +718,20 @@ export const AdminUsersPage: FC = () => {
             </div>
           </Card>
         </div>
+      )}
+
+      {/* MODAL 5: STAR ADJUSTMENT MODAL */}
+      {starChild && (
+        <StarAdjustmentModal
+          isOpen={Boolean(starChild)}
+          onClose={() => {
+            setStarChild(null)
+            if (hijos.length > 0) {
+              loadAllChildrenStars(hijos.map((h) => h.id))
+            }
+          }}
+          child={starChild}
+        />
       )}
     </div>
   )

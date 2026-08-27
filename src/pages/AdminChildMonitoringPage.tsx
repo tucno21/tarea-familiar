@@ -11,11 +11,14 @@ import {
   Check,
   X,
   Eye,
+  Star,
 } from 'lucide-react'
 import { format, getDay } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { db } from '@/db'
 import { useAdminStore } from '@/features/admin'
+import { useStarStore } from '@/features/stars'
+import { StarAdjustmentModal } from '@/components/stars'
 import { formatTimeOnly, cn, isTaskAssignedToChild } from '@/lib/utils'
 import { normalizeDateString } from '@/features/sync/syncService'
 import type { Task, Completion } from '@/types'
@@ -52,10 +55,13 @@ export const AdminChildMonitoringPage: FC = () => {
   const approveCompletion = useAdminStore((s) => s.approveCompletion)
   const rejectCompletion = useAdminStore((s) => s.rejectCompletion)
 
+  const { summaries, loadChildStars } = useStarStore()
+
   const [selectedChildId, setSelectedChildId] = useState<string>('')
   const [tasks, setTasks] = useState<Task[]>([])
   const [completions, setCompletions] = useState<Completion[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [isStarModalOpen, setIsStarModalOpen] = useState(false)
 
   // Rejection modal state
   const [rejectingItem, setRejectingItem] = useState<{ completionId: string; taskTitle: string } | null>(null)
@@ -111,12 +117,13 @@ export const AdminChildMonitoringPage: FC = () => {
 
       setTasks(childTasks)
       setCompletions(childCompletions)
+      loadChildStars(selectedChildId)
     } catch (err) {
       console.error('Error al cargar datos del hijo:', err)
     } finally {
       setIsLoading(false)
     }
-  }, [selectedChildId, hijos, todayDateStr])
+  }, [selectedChildId, hijos, todayDateStr, loadChildStars])
 
   useEffect(() => {
     loadChildTodayData()
@@ -328,6 +335,33 @@ export const AdminChildMonitoringPage: FC = () => {
             </div>
           </div>
 
+          {/* Star Reward Bar for the child */}
+          <div className="p-3 bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-amber-500/10 rounded-2xl border border-amber-200/70 dark:border-amber-900/40 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="p-2 bg-amber-500 text-white rounded-xl shadow-2xs shrink-0">
+                <Star className="w-4 h-4 fill-white" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1">
+                  <span>{summaries[selectedChild.id]?.saldoActual ?? 0} ⭐ disponibles</span>
+                </span>
+                <span className="text-[10px] text-gray-500 dark:text-gray-400 block truncate">
+                  Hoy: <strong className="text-emerald-600 dark:text-emerald-400">+{summaries[selectedChild.id]?.ganadasHoy ?? 0}</strong> · Sem: <strong className="text-blue-600 dark:text-blue-400">+{summaries[selectedChild.id]?.ganadasSemana ?? 0}</strong> · Mes: <strong className="text-amber-600 dark:text-amber-400">+{summaries[selectedChild.id]?.ganadasMes ?? 0}</strong>
+                </span>
+              </div>
+            </div>
+
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setIsStarModalOpen(true)}
+              className="text-xs gap-1 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100/50 dark:hover:bg-amber-900/30 shrink-0 font-bold"
+            >
+              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+              <span>Ajustar / Canjear</span>
+            </Button>
+          </div>
+
           {/* Progress Bar & Breakdown */}
           {totalToday > 0 ? (
             <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-gray-800">
@@ -484,6 +518,15 @@ export const AdminChildMonitoringPage: FC = () => {
             </div>
           </Card>
         </div>
+      ) : null}
+
+      {/* Star Adjustment Modal */}
+      {selectedChild && isStarModalOpen ? (
+        <StarAdjustmentModal
+          isOpen={isStarModalOpen}
+          onClose={() => setIsStarModalOpen(false)}
+          child={selectedChild}
+        />
       ) : null}
     </div>
   )

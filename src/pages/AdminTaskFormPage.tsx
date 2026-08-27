@@ -1,7 +1,7 @@
 import { useState, useEffect, type FC, type FormEvent } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { Card, Button, Input } from '@/components/ui'
-import { ArrowLeft, Check, Calendar, AlertCircle } from 'lucide-react'
+import { ArrowLeft, Check, Calendar, AlertCircle, Star } from 'lucide-react'
 import { useAdminStore } from '@/features/admin'
 import { DAYS_OF_WEEK, getAssignedChildrenIds } from '@/lib/utils'
 import type { Frequency } from '@/types'
@@ -20,6 +20,7 @@ export const AdminTaskFormPage: FC = () => {
   const [diasSemana, setDiasSemana] = useState<number[]>([1, 2, 3, 4, 5]) // Default Mon-Fri
   const [asignadosA, setAsignadosA] = useState<string[]>([])
   const [requiereFoto, setRequiereFoto] = useState(true)
+  const [estrellas, setEstrellas] = useState<number>(1)
 
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -42,6 +43,7 @@ export const AdminTaskFormPage: FC = () => {
         }
         setAsignadosA(getAssignedChildrenIds(existing, hijos.map((h) => h.id)))
         setRequiereFoto(existing.requiereFoto !== false)
+        setEstrellas(Math.max(1, Math.min(5, existing.estrellas || 1)))
       }
     }
   }, [isEditing, taskId, tasks, hijos])
@@ -101,6 +103,7 @@ export const AdminTaskFormPage: FC = () => {
           diasSemana: frecuencia === 'dias_especificos' ? diasSemana : undefined,
           asignadoA: asignadosA,
           requiereFoto,
+          estrellas,
         })
 
         if (!result.success) {
@@ -116,6 +119,7 @@ export const AdminTaskFormPage: FC = () => {
           diasSemana: frecuencia === 'dias_especificos' ? diasSemana : undefined,
           asignadoA: asignadosA,
           requiereFoto,
+          estrellas,
         })
 
         if (!result.success) {
@@ -325,6 +329,48 @@ export const AdminTaskFormPage: FC = () => {
               </div>
             </div>
           )}
+
+          {/* Estrellas / Recompensa (1 a 5 estrellas) */}
+          <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <label className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                  <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+                  <span>Estrellas ganadas por cumplir</span>
+                </label>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                  ¿Cuántas estrellas gana el hijo al aprobarse esta tarea? (Mín 1, Máx 5)
+                </p>
+              </div>
+              <span className="text-xs sm:text-sm font-bold text-amber-700 dark:text-amber-300 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-900 shadow-2xs">
+                ⭐ {estrellas} {estrellas === 1 ? 'estrella' : 'estrellas'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-5 gap-2 pt-1">
+              {[1, 2, 3, 4, 5].map((starNum) => (
+                <button
+                  key={starNum}
+                  type="button"
+                  onClick={() => setEstrellas(starNum)}
+                  className={`py-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+                    estrellas >= starNum
+                      ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 font-bold shadow-2xs'
+                      : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
+                  }`}
+                >
+                  <Star
+                    className={`w-4.5 h-4.5 ${
+                      estrellas >= starNum
+                        ? 'text-amber-500 fill-amber-500'
+                        : 'text-gray-300 dark:text-gray-600'
+                    }`}
+                  />
+                  <span className="text-[11px]">{starNum}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
           {/* Requiere Foto Toggle */}
           <div className="flex items-center justify-between p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40">
