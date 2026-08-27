@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { getAppsScriptUrl, setAppsScriptUrl } from '@/lib/apiClient'
 import { useSyncStore } from '@/features/sync'
+import { useAuthStore } from '@/features/auth'
 import { db, seedInitialUsers } from '@/db'
 
 const APP_VERSION = 'v1.2.0 (PWA Offline-First)'
@@ -527,10 +528,11 @@ export const AdminSettingsPage: FC = () => {
     }
   }
 
-  // 2. Clear Database (Reset local IndexedDB)
+  // 2. Clear Database (Reset local IndexedDB, clear localStorage/URL, logout and redirect to login)
   const handleConfirmDeleteDb = async () => {
     setIsDeletingDb(true)
     try {
+      // 1. Clear all IndexedDB local tables
       await Promise.all([
         db.users.clear(),
         db.tasks.clear(),
@@ -538,16 +540,23 @@ export const AdminSettingsPage: FC = () => {
         db.syncQueue.clear(),
       ])
 
-      // Re-seed default users so app remains operational
+      // 2. Re-seed default users and initial task so login works seamlessly
       await seedInitialUsers()
+
+      // 3. Clear all localStorage and sessionStorage (wipes configured Apps Script URL, active session, theme, cache)
+      localStorage.clear()
+      sessionStorage.clear()
+
+      // 4. Reset auth state
+      useAuthStore.getState().logout()
 
       setShowDeleteDbModal(false)
       setIsDeletingDb(false)
-      addToast('Base de datos eliminada y restaurada al estado inicial con éxito', 'success')
+      addToast('Datos locales y URL eliminados por completo. Redirigiendo...', 'success')
 
       setTimeout(() => {
-        window.location.reload()
-      }, 1200)
+        window.location.href = '/login'
+      }, 700)
     } catch (err) {
       console.error('Error al restablecer base de datos:', err)
       addToast('Error al restablecer la base de datos', 'error')
@@ -725,17 +734,17 @@ export const AdminSettingsPage: FC = () => {
               </button>
             </div>
 
-            <div className="space-y-2 text-xs text-gray-600 dark:text-gray-300">
+            <div className="space-y-2.5 text-xs text-gray-600 dark:text-gray-300">
               <div className="p-3 bg-red-50 dark:bg-red-950/40 rounded-xl border border-red-200 dark:border-red-900 flex items-start gap-2.5 text-red-700 dark:text-red-300 font-medium">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
-                  Esta acción eliminará todas las tareas creadas, fotos de evidencias y registros
-                  locales de IndexedDB.
+                  Esta acción eliminará <strong>absolutamente todo</strong> de este dispositivo:
+                  tareas, evidencias, usuarios modificados, la URL de Google Sheets y cerrará tu sesión.
                 </span>
               </div>
               <p>
-                La aplicación volverá a su estado de fábrica con los usuarios de prueba por defecto
-                (<strong>coach</strong> y <strong>hijo1</strong>).
+                La aplicación quedará completamente limpia como si fuera la primera vez que se abre
+                (usuarios de fábrica: <strong>coach</strong> y <strong>hijo1</strong>) y te redirigirá a la pantalla de inicio de sesión.
               </p>
             </div>
 
