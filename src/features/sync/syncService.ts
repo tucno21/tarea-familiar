@@ -269,8 +269,18 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
     // 1. Pull Users
     const usersResp = await postToScript<User[]>('getUsers')
     if (usersResp.success && Array.isArray(usersResp.data) && usersResp.data.length > 0) {
+      const pendingUserSyncs = await db.syncQueue.where('tipo').equals('user').toArray()
+      const pendingUserIds = new Set(
+        pendingUserSyncs.map((item) => item.payload?.userId || item.payload?.user?.id).filter(Boolean)
+      )
+
       for (const remoteUser of usersResp.data) {
         if (remoteUser && remoteUser.id && remoteUser.username) {
+          // Do not overwrite user if there is a pending local change in queue
+          if (pendingUserIds.has(remoteUser.id)) {
+            continue
+          }
+
           let pHash = String(remoteUser.passwordHash || '').trim()
 
           // If typed plaintext in sheet (not a 64-char hex SHA-256), auto-hash it

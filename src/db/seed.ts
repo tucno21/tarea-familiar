@@ -140,33 +140,15 @@ export async function seedInitialUsers(): Promise<void> {
 
     await db.users.bulkAdd(initialUsers)
   } else {
-    // Auto-repair known legacy hashes or plaintext passwords in existing DB
+    // Only migrate legacy username 'papa' to 'coach' if needed, without touching passwords
     const users = await db.users.toArray()
     for (const u of users) {
       const uname = u.username?.toLowerCase()
-      if (uname === 'papa' || uname === 'coach') {
-        if (
-          !u.passwordHash ||
-          u.passwordHash === 'admin123' ||
-          u.passwordHash.includes('512a208ab9e5')
-        ) {
-          await db.users.update(u.id, { passwordHash: adminHash })
-        }
-        // Update username and name to coach if legacy papa
-        if (uname === 'papa') {
-          await db.users.update(u.id, {
-            username: 'coach',
-            nombre: u.nombre === 'Papá' ? 'Coach' : u.nombre,
-          })
-        }
-      } else if (uname === 'hijo1') {
-        if (
-          !u.passwordHash ||
-          u.passwordHash === 'hijo123' ||
-          u.passwordHash.includes('9f29ee44249a')
-        ) {
-          await db.users.update(u.id, { passwordHash: hijoHash })
-        }
+      if (uname === 'papa') {
+        await db.users.update(u.id, {
+          username: 'coach',
+          nombre: u.nombre === 'Papá' ? 'Coach' : u.nombre,
+        })
       }
     }
   }
