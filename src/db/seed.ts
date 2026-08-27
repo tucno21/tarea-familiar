@@ -177,27 +177,29 @@ export async function seedInitialUsers(): Promise<void> {
     const now = new Date().toISOString()
     const sampleTasks: Task[] = [
       {
-        id: 'task-tender-cama',
-        titulo: 'Tender la cama',
-        descripcion: 'Dejar la cama ordenada y las sábanas bien estiradas.',
+        id: 'task-ordenar-cuarto',
+        titulo: 'Ordenar Cuarto',
+        descripcion: 'Dejar el cuarto limpio, la cama tendida y las cosas en su lugar.',
         frecuencia: 'diaria',
         asignadoA: 'user-hijo-1',
         activo: true,
-        createdAt: now,
-        updatedAt: now,
-      },
-      {
-        id: 'task-deberes-escolares',
-        titulo: 'Hacer tareas escolares',
-        descripcion: 'Completar los deberes escolares del día y alistar la mochila.',
-        frecuencia: 'diaria',
-        asignadoA: 'user-hijo-1',
-        activo: true,
+        requiereFoto: true,
         createdAt: now,
         updatedAt: now,
       },
     ]
 
     await db.tasks.bulkAdd(sampleTasks)
+  } else {
+    // Auto-update legacy task titles if they still have old default names
+    const existingTasks = await db.tasks.toArray()
+    for (const t of existingTasks) {
+      if (t.titulo === 'Tender la cama') {
+        await db.tasks.update(t.id, {
+          titulo: 'Ordenar Cuarto',
+          descripcion: 'Dejar el cuarto limpio, la cama tendida y las cosas en su lugar.',
+        })
+      }
+    }
   }
 }

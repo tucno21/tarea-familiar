@@ -91,21 +91,9 @@ function setupInitialSheets() {
   if (sheetTasks.getLastRow() <= 1) {
     const nowStr = new Date().toISOString();
     sheetTasks.appendRow([
-      "task-tender-cama",
-      "Tender la cama",
-      "Dejar la cama ordenada y las sábanas bien estiradas.",
-      "diaria",
-      "",
-      "user-hijo-1",
-      true,
-      true,
-      nowStr,
-      nowStr
-    ]);
-    sheetTasks.appendRow([
-      "task-deberes-escolares",
-      "Hacer tareas escolares",
-      "Completar los deberes escolares del día y alistar la mochila.",
+      "task-ordenar-cuarto",
+      "Ordenar Cuarto",
+      "Dejar el cuarto limpio, la cama tendida y las cosas en su lugar.",
       "diaria",
       "",
       "user-hijo-1",
