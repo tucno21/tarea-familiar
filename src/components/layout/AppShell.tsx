@@ -1,4 +1,4 @@
-import { useState, useEffect, Suspense, type FC } from 'react'
+import { useState, useEffect, useCallback, Suspense, type FC } from 'react'
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom'
 import {
   CheckCircle,
@@ -16,9 +16,13 @@ import {
   WifiOff,
   CloudCheck,
   CloudUpload,
+  Menu,
+  X,
+  Shield,
 } from 'lucide-react'
 import { useAuthStore } from '@/features/auth'
 import { useSyncStore } from '@/features/sync'
+import { useAdminStore } from '@/features/admin'
 import { ToastContainer, InstallPrompt, useToast } from '@/components/ui'
 import { cn } from '@/lib/utils'
 
@@ -28,6 +32,9 @@ export const AppShell: FC = () => {
     if (saved) return saved === 'dark'
     return document.documentElement.classList.contains('dark')
   })
+
+  // Side Drawer Open State
+  const [isSideMenuOpen, setIsSideMenuOpen] = useState(false)
 
   useEffect(() => {
     if (isDark) {
@@ -41,22 +48,51 @@ export const AppShell: FC = () => {
 
   const currentUser = useAuthStore((s) => s.currentUser)
   const logout = useAuthStore((s) => s.logout)
-  const { isSyncing, pendingCount, isOnline, setOnline, syncNow, updatePendingCount } =
-    useSyncStore()
-  const { addToast } = useToast()
 
+  const isSyncing = useSyncStore((s) => s.isSyncing)
+  const pendingCount = useSyncStore((s) => s.pendingCount)
+  const isOnline = useSyncStore((s) => s.isOnline)
+  const setOnline = useSyncStore((s) => s.setOnline)
+  const syncNow = useSyncStore((s) => s.syncNow)
+  const updatePendingCount = useSyncStore((s) => s.updatePendingCount)
+
+  const pendingCompletions = useAdminStore((s) => s.pendingCompletions)
+  const loadPendingCompletions = useAdminStore((s) => s.loadPendingCompletions)
+
+  const { addToast } = useToast()
   const location = useLocation()
   const navigate = useNavigate()
 
+  const isAdmin = currentUser?.role === 'admin'
+
+  // Close side menu on route change
+  useEffect(() => {
+    setIsSideMenuOpen(false)
+  }, [location.pathname])
+
+  // Close side menu on ESC key press
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsSideMenuOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
+
   useEffect(() => {
     updatePendingCount()
+    if (isAdmin) {
+      loadPendingCompletions()
+    }
     if (navigator.onLine) {
       syncNow()
     }
 
     const handleOnline = () => {
       setOnline(true)
-      addToast('Conexión reestablecida. Sincronizando...', 'info')
+      addToast('Conexión restablecida. Sincronizando...', 'info')
     }
 
     const handleOffline = () => {
@@ -71,9 +107,9 @@ export const AppShell: FC = () => {
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
     }
-  }, [setOnline, syncNow, updatePendingCount, addToast])
+  }, [setOnline, syncNow, updatePendingCount, addToast, isAdmin, loadPendingCompletions])
 
-  const handleManualSync = async () => {
+  const handleManualSync = useCallback(async () => {
     if (isSyncing) return
     const result = await syncNow()
     if (result.success) {
@@ -81,34 +117,55 @@ export const AppShell: FC = () => {
     } else {
       addToast(result.message || 'Error al sincronizar', 'error')
     }
-  }
+  }, [isSyncing, syncNow, addToast])
 
-  const toggleDarkMode = () => {
+  const toggleDarkMode = useCallback(() => {
     setIsDark((prev) => !prev)
-  }
+  }, [])
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
+    setIsSideMenuOpen(false)
     logout()
     navigate('/login', { replace: true })
-  }
+  }, [logout, navigate])
 
-  const isAdmin = currentUser?.role === 'admin'
+  const pendingReviewCount = pendingCompletions.length
 
-  // Navigation tabs for Hijo
-  const hijoNavItems = [
-    { label: 'Hoy', href: '/hoy', icon: Calendar },
-    { label: 'Historial', href: '/historial', icon: History },
+  // ALL Admin Navigation Items (used in the Left Side Drawer)
+  const fullAdminNavItems = [
+    { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, badge: null },
+    {
+      label: 'Revisión de Fotos',
+      href: '/admin/revision',
+      icon: Camera,
+      badge: pendingReviewCount > 0 ? `${pendingReviewCount}` : null,
+      badgeColor: 'bg-amber-500 text-white',
+    },
+    { label: 'Gestión de Tareas', href: '/admin/tareas', icon: CheckSquare, badge: null },
+    { label: 'Familia e Hijos', href: '/admin/usuarios', icon: Users, badge: null },
+    { label: 'Historial Global', href: '/admin/historial', icon: History, badge: null },
+    { label: 'Configuración y PWA', href: '/admin/configuracion', icon: Settings, badge: null },
   ]
 
-  // Navigation tabs for Admin
-  const adminNavItems = [
-    { label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
-    { label: 'Tareas', href: '/admin/tareas', icon: CheckSquare },
-    { label: 'Familia', href: '/admin/usuarios', icon: Users },
-    { label: 'Revisión', href: '/admin/revision', icon: Camera },
-    { label: 'Historial', href: '/admin/historial', icon: History },
-    { label: 'Ajustes', href: '/admin/configuracion', icon: Settings },
+  // BOTTOM NAVIGATION (Exactly 3 items for Admin: Dashboard, Revisión, Historial)
+  const adminBottomNavItems = [
+    { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, badge: null },
+    {
+      label: 'Revisión',
+      href: '/admin/revision',
+      icon: Camera,
+      badge: pendingReviewCount > 0 ? `${pendingReviewCount}` : null,
+    },
+    { label: 'Historial', href: '/admin/historial', icon: History, badge: null },
   ]
+
+  // BOTTOM NAVIGATION for Hijo (2 items: Hoy, Historial)
+  const hijoBottomNavItems = [
+    { label: 'Hoy', href: '/hoy', icon: Calendar, badge: null },
+    { label: 'Historial', href: '/historial', icon: History, badge: null },
+  ]
+
+  const bottomNavItems = isAdmin ? adminBottomNavItems : hijoBottomNavItems
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 transition-colors">
@@ -118,11 +175,24 @@ export const AppShell: FC = () => {
       {/* PWA Install Prompt Banner */}
       <InstallPrompt />
 
-      {/* Top Header */}
+      {/* 1. TOP HEADER */}
       <header className="sticky top-0 z-30 w-full border-b border-gray-200/70 dark:border-gray-800/70 bg-white/80 dark:bg-gray-950/80 backdrop-blur-md">
         <div className="max-w-4xl mx-auto px-3.5 sm:px-4 h-13 sm:h-14 flex items-center justify-between gap-2">
-          {/* Logo & Desktop Nav */}
-          <div className="flex items-center gap-3">
+          {/* Left: Hamburger Button (for side menu) + Logo */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Hamburger Button for Admin */}
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => setIsSideMenuOpen(true)}
+                className="p-2 -ml-1.5 rounded-xl text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800/80 active:scale-95 transition-all"
+                title="Abrir menú lateral"
+                aria-label="Abrir menú lateral"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+            ) : null}
+
             <Link
               to={isAdmin ? '/admin' : '/hoy'}
               className="flex items-center gap-2 font-bold text-blue-600 dark:text-blue-400 shrink-0 text-sm sm:text-base tracking-tight"
@@ -130,41 +200,15 @@ export const AppShell: FC = () => {
               <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-xs">
                 <CheckCircle className="w-4 h-4" />
               </div>
-              <span className="text-gray-900 dark:text-white font-bold">
+              <span className="text-gray-900 dark:text-white font-bold tracking-tight">
                 Tareas Familia
               </span>
             </Link>
-
-            {/* Desktop Navigation Links for Admin */}
-            {isAdmin ? (
-              <nav className="hidden md:flex items-center gap-1 ml-4">
-                {adminNavItems.map((item) => {
-                  const isActive =
-                    item.href === '/admin'
-                      ? location.pathname === '/admin'
-                      : location.pathname.startsWith(item.href)
-                  return (
-                    <Link
-                      key={item.href}
-                      to={item.href}
-                      className={cn(
-                        'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors',
-                        isActive
-                          ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400'
-                          : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800/60'
-                      )}
-                    >
-                      {item.label}
-                    </Link>
-                  )
-                })}
-              </nav>
-            ) : null}
           </div>
 
           {/* Right Header Actions & Sync Status */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Sync & Connection Status Button */}
+            {/* Sync Status Button */}
             <button
               type="button"
               onClick={handleManualSync}
@@ -208,14 +252,14 @@ export const AppShell: FC = () => {
               </span>
             </button>
 
-            {/* Current user badge */}
+            {/* Current user pill */}
             {currentUser ? (
-              <div className="hidden sm:flex items-center gap-1.5 text-xs px-2.5 py-1 bg-gray-100 dark:bg-gray-800/80 rounded-full text-gray-700 dark:text-gray-300 font-semibold">
+              <div className="flex items-center gap-1.5 text-xs px-2 sm:px-2.5 py-1 bg-gray-100 dark:bg-gray-800/80 rounded-full text-gray-700 dark:text-gray-300 font-semibold">
                 <span
-                  className="w-2 h-2 rounded-full"
+                  className="w-2 h-2 rounded-full shrink-0"
                   style={{ backgroundColor: currentUser.avatarColor || '#10b981' }}
                 />
-                <span>{currentUser.nombre}</span>
+                <span className="truncate max-w-[80px] sm:max-w-none">{currentUser.nombre}</span>
               </div>
             ) : null}
 
@@ -229,21 +273,180 @@ export const AppShell: FC = () => {
               {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
             </button>
 
-            {/* Logout button */}
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-900/40 rounded-xl transition-colors"
-              title="Cerrar sesión"
-              aria-label="Cerrar sesión"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Salir</span>
-            </button>
+            {/* Logout button (for Hijo or quick logout) */}
+            {!isAdmin ? (
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-900/40 rounded-xl transition-colors"
+                title="Cerrar sesión"
+                aria-label="Cerrar sesión"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Salir</span>
+              </button>
+            ) : null}
           </div>
         </div>
       </header>
 
-      {/* Main Content Area */}
+      {/* 2. LEFT SIDE DRAWER (Menu Lateral para Admin) */}
+      {isAdmin ? (
+        <>
+          {/* Backdrop Overlay */}
+          <div
+            className={cn(
+              'fixed inset-0 z-40 bg-black/60 backdrop-blur-xs transition-opacity duration-200',
+              isSideMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+            )}
+            onClick={() => setIsSideMenuOpen(false)}
+            aria-hidden="true"
+          />
+
+          {/* Slide-over Drawer Panel */}
+          <aside
+            className={cn(
+              'fixed top-0 bottom-0 left-0 z-50 w-72 sm:w-80 bg-white dark:bg-gray-900 shadow-2xl border-r border-gray-200/80 dark:border-gray-800/80 flex flex-col justify-between transition-transform duration-200 ease-out transform',
+              isSideMenuOpen ? 'translate-x-0' : '-translate-x-full'
+            )}
+            aria-label="Menú principal de administración"
+          >
+            {/* Drawer Top Header */}
+            <div>
+              <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
+                    <CheckCircle className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="font-bold text-sm text-gray-900 dark:text-white leading-tight">
+                      Tareas Familia
+                    </h2>
+                    <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+                      Panel de Administración
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsSideMenuOpen(false)}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  title="Cerrar menú"
+                  aria-label="Cerrar menú"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Papá Profile Section in Drawer */}
+              {currentUser ? (
+                <div className="p-3.5 mx-3 my-3 rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/40 flex items-center gap-3">
+                  <div
+                    className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm shadow-xs shrink-0"
+                    style={{ backgroundColor: currentUser.avatarColor || '#3b82f6' }}
+                  >
+                    {currentUser.nombre.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white truncate">
+                        {currentUser.nombre}
+                      </span>
+                      <Shield className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                    </div>
+                    <span className="text-[11px] text-gray-500 dark:text-gray-400 block truncate">
+                      @{currentUser.username} (Papá)
+                    </span>
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Navigation Links List */}
+              <nav className="px-3 py-1 space-y-1">
+                <span className="px-3 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                  Navegación
+                </span>
+
+                {fullAdminNavItems.map((item) => {
+                  const Icon = item.icon
+                  const isActive =
+                    item.href === '/admin'
+                      ? location.pathname === '/admin'
+                      : location.pathname.startsWith(item.href)
+
+                  return (
+                    <Link
+                      key={item.href}
+                      to={item.href}
+                      className={cn(
+                        'flex items-center justify-between px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all active:scale-[0.98]',
+                        isActive
+                          ? 'bg-blue-600 text-white shadow-xs font-bold'
+                          : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/70'
+                      )}
+                    >
+                      <div className="flex items-center gap-3">
+                        <Icon
+                          className={cn(
+                            'w-4.5 h-4.5 shrink-0',
+                            isActive ? 'text-white' : 'text-gray-500 dark:text-gray-400'
+                          )}
+                        />
+                        <span>{item.label}</span>
+                      </div>
+
+                      {item.badge ? (
+                        <span
+                          className={cn(
+                            'px-2 py-0.5 rounded-full text-[10px] font-bold',
+                            isActive
+                              ? 'bg-white text-blue-700'
+                              : item.badgeColor || 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300'
+                          )}
+                        >
+                          {item.badge}
+                        </span>
+                      ) : null}
+                    </Link>
+                  )
+                })}
+              </nav>
+            </div>
+
+            {/* Drawer Footer Actions */}
+            <div className="p-3 border-t border-gray-100 dark:border-gray-800 space-y-2">
+              <button
+                type="button"
+                onClick={toggleDarkMode}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800/70 transition-colors"
+              >
+                <div className="flex items-center gap-2.5">
+                  {isDark ? (
+                    <Sun className="w-4 h-4 text-amber-400" />
+                  ) : (
+                    <Moon className="w-4 h-4 text-gray-600" />
+                  )}
+                  <span>Tema {isDark ? 'Oscuro' : 'Claro'}</span>
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-500">
+                  {isDark ? 'Activo' : 'Inactivo'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-red-600 dark:text-red-400 bg-red-50/80 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors active:scale-[0.98]"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Cerrar Sesión</span>
+              </button>
+            </div>
+          </aside>
+        </>
+      ) : null}
+
+      {/* 3. MAIN CONTENT AREA */}
       <main className="flex-1 max-w-4xl w-full mx-auto p-3.5 sm:p-5 pb-24">
         <Suspense
           fallback={
@@ -257,10 +460,10 @@ export const AppShell: FC = () => {
         </Suspense>
       </main>
 
-      {/* Bottom Navigation for Mobile (Docked, Sleek with Safe Area) */}
+      {/* 4. BOTTOM NAVIGATION (Docked on Mobile/Desktop with 3 items for Admin and 2 for Hijo) */}
       <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-gray-200/80 dark:border-gray-800/80 bg-white/95 dark:bg-gray-950/95 backdrop-blur-lg pb-safe">
-        <div className="max-w-4xl mx-auto flex items-center justify-around h-14 sm:h-15 px-1 sm:px-2">
-          {(isAdmin ? adminNavItems : hijoNavItems).map((item) => {
+        <div className="max-w-md mx-auto flex items-center justify-around h-14 sm:h-15 px-2">
+          {bottomNavItems.map((item) => {
             const Icon = item.icon
             const isActive =
               item.href === '/admin' || item.href === '/hoy'
@@ -272,7 +475,7 @@ export const AppShell: FC = () => {
                 key={item.href}
                 to={item.href}
                 className={cn(
-                  'flex flex-col items-center justify-center flex-1 py-1 rounded-xl transition-all duration-150 active:scale-95',
+                  'relative flex flex-col items-center justify-center flex-1 py-1 rounded-xl transition-all duration-150 active:scale-95',
                   isActive
                     ? 'text-blue-600 dark:text-blue-400 font-bold'
                     : 'text-gray-400 hover:text-gray-700 dark:text-gray-500 dark:hover:text-gray-300 font-medium'
@@ -280,13 +483,18 @@ export const AppShell: FC = () => {
               >
                 <div
                   className={cn(
-                    'p-1 rounded-lg transition-all',
+                    'relative p-1 rounded-lg transition-all',
                     isActive ? 'bg-blue-50 dark:bg-blue-950/70' : 'bg-transparent'
                   )}
                 >
-                  <Icon className="w-4.5 h-4.5" />
+                  <Icon className="w-5 h-5" />
+                  {item.badge ? (
+                    <span className="absolute -top-1 -right-1.5 w-4 h-4 rounded-full bg-amber-500 text-white text-[9px] font-extrabold flex items-center justify-center shadow-xs">
+                      {item.badge}
+                    </span>
+                  ) : null}
                 </div>
-                <span className="text-[10px] sm:text-[11px] leading-tight mt-0.5 tracking-tight">
+                <span className="text-[11px] leading-tight mt-0.5 tracking-tight font-medium">
                   {item.label}
                 </span>
               </Link>
