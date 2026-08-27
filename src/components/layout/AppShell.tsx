@@ -200,8 +200,8 @@ export const AppShell: FC = () => {
               <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-xs">
                 <CheckCircle className="w-4 h-4" />
               </div>
-              <span className="text-gray-900 dark:text-white font-bold tracking-tight">
-                Tareas Familia
+              <span className="text-gray-900 dark:text-white font-bold tracking-tight text-base sm:text-lg">
+                Tasks
               </span>
             </Link>
           </div>
@@ -319,7 +319,7 @@ export const AppShell: FC = () => {
                   </div>
                   <div>
                     <h2 className="font-bold text-sm text-gray-900 dark:text-white leading-tight">
-                      Tareas Familia
+                      Tasks
                     </h2>
                     <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400">
                       Panel de Administración

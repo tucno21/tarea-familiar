@@ -86,7 +86,7 @@ export const LoginPage: FC = () => {
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white">
-              Tareas Familia
+              Tasks
             </h1>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
               Ingresa tus credenciales para continuar
