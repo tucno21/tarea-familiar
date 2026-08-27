@@ -248,13 +248,17 @@ function doPost(e) {
         }
       }
 
+      const asignadoAVal = Array.isArray(payload.asignadoA)
+        ? JSON.stringify(payload.asignadoA)
+        : (payload.asignadoA || "");
+
       if (existingRow !== -1) {
         updateRowById(sheet, payload.id, {
           titulo: payload.titulo,
           descripcion: payload.descripcion || "",
           frecuencia: payload.frecuencia,
-          diasSemana: payload.diasSemana ? JSON.stringify(payload.diasSemana) : "",
-          asignadoA: payload.asignadoA,
+          diasSemana: payload.diasSemana ? (Array.isArray(payload.diasSemana) ? JSON.stringify(payload.diasSemana) : payload.diasSemana) : "",
+          asignadoA: asignadoAVal,
           activo: payload.activo,
           requiereFoto: payload.requiereFoto !== false,
           updatedAt: payload.updatedAt || new Date().toISOString()
@@ -265,8 +269,8 @@ function doPost(e) {
           payload.titulo,
           payload.descripcion || "",
           payload.frecuencia,
-          payload.diasSemana ? JSON.stringify(payload.diasSemana) : "",
-          payload.asignadoA,
+          payload.diasSemana ? (Array.isArray(payload.diasSemana) ? JSON.stringify(payload.diasSemana) : payload.diasSemana) : "",
+          asignadoAVal,
           payload.activo,
           payload.requiereFoto !== false,
           payload.createdAt || new Date().toISOString(),
@@ -280,7 +284,10 @@ function doPost(e) {
       const sheet = ss.getSheetByName("Tareas");
       const updates = { ...(payload.updates || {}) };
       if (updates.diasSemana !== undefined) {
-        updates.diasSemana = Array.isArray(updates.diasSemana) ? JSON.stringify(updates.diasSemana) : "";
+        updates.diasSemana = Array.isArray(updates.diasSemana) ? JSON.stringify(updates.diasSemana) : updates.diasSemana;
+      }
+      if (updates.asignadoA !== undefined) {
+        updates.asignadoA = Array.isArray(updates.asignadoA) ? JSON.stringify(updates.asignadoA) : updates.asignadoA;
       }
       if (updates.requiereFoto !== undefined) {
         updates.requiereFoto = updates.requiereFoto !== false;

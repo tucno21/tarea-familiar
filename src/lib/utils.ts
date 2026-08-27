@@ -123,6 +123,109 @@ export function formatDateTimeFriendly(fechaVal: unknown, horaVal?: unknown): st
 }
 
 /**
+ * Verifica si una tarea está asignada a un hijo específico.
+ * Soporta asignación simple ('user-1'), múltiple (array ['user-1', 'user-2']),
+ * cadena separada por comas ('user-1,user-2'), formato JSON ('["user-1"]') o 'todos'.
+ */
+export function isTaskAssignedToChild(
+  task: Task,
+  childId: string,
+  username?: string
+): boolean {
+  if (!task || !task.asignadoA) return false
+
+  const targetId = childId.trim()
+  const targetUsername = username ? username.trim().toLowerCase() : ''
+
+  // If array of user IDs
+  if (Array.isArray(task.asignadoA)) {
+    return task.asignadoA.some((item) => {
+      const s = String(item).trim().toLowerCase()
+      return (
+        s === targetId.toLowerCase() ||
+        (targetUsername && s === targetUsername) ||
+        s === 'todos' ||
+        s === 'all'
+      )
+    })
+  }
+
+  const raw = String(task.asignadoA).trim()
+  if (!raw) return false
+
+  if (raw.toLowerCase() === 'todos' || raw.toLowerCase() === 'all') {
+    return true
+  }
+
+  // If JSON array string like '["user-1","user-2"]'
+  if (raw.startsWith('[') && raw.endsWith(']')) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) {
+        return parsed.some((item) => {
+          const s = String(item).trim().toLowerCase()
+          return (
+            s === targetId.toLowerCase() ||
+            (targetUsername && s === targetUsername) ||
+            s === 'todos' ||
+            s === 'all'
+          )
+        })
+      }
+    } catch {}
+  }
+
+  // If comma-separated string like 'user-1, user-2'
+  if (raw.includes(',')) {
+    const list = raw.split(',').map((s) => s.trim().toLowerCase())
+    return (
+      list.includes(targetId.toLowerCase()) ||
+      (targetUsername ? list.includes(targetUsername) : false) ||
+      list.includes('todos') ||
+      list.includes('all')
+    )
+  }
+
+  const singleLower = raw.toLowerCase()
+  return (
+    singleLower === targetId.toLowerCase() ||
+    (targetUsername ? singleLower === targetUsername : false) ||
+    singleLower === 'todos' ||
+    singleLower === 'all'
+  )
+}
+
+/**
+ * Normaliza y devuelve la lista de IDs de hijos a los que está asignada una tarea.
+ */
+export function getAssignedChildrenIds(task: Task, allChildrenIds?: string[]): string[] {
+  if (!task || !task.asignadoA) return []
+
+  if (Array.isArray(task.asignadoA)) {
+    if (task.asignadoA.includes('todos') || task.asignadoA.includes('all')) {
+      return allChildrenIds || ['todos']
+    }
+    return task.asignadoA.map((s) => String(s).trim())
+  }
+
+  const raw = String(task.asignadoA).trim()
+  if (raw.toLowerCase() === 'todos' || raw.toLowerCase() === 'all') {
+    return allChildrenIds || ['todos']
+  }
+
+  if (raw.startsWith('[') && raw.endsWith(']')) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) {
+        return parsed.map((s) => String(s).trim())
+      }
+    } catch {}
+  }
+
+  return [raw]
+}
+
+/**
  * Verifica si una fecha cae dentro de los últimos N días (por defecto 7 días).
  */
 export function isWithinDays(fechaVal: unknown, days = 7): boolean {
@@ -132,7 +235,6 @@ export function isWithinDays(fechaVal: unknown, days = 7): boolean {
     const dateObj = parseISO(fechaStr)
     if (!isNaN(dateObj.getTime())) {
       const cutoff = subDays(new Date(), days)
-      // Reset cutoff time to start of day
       cutoff.setHours(0, 0, 0, 0)
       return dateObj.getTime() >= cutoff.getTime()
     }

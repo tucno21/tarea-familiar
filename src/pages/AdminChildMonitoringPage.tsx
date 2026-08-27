@@ -16,7 +16,7 @@ import { format, getDay } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { db } from '@/db'
 import { useAdminStore } from '@/features/admin'
-import { formatTimeOnly, cn } from '@/lib/utils'
+import { formatTimeOnly, cn, isTaskAssignedToChild } from '@/lib/utils'
 import { normalizeDateString } from '@/features/sync/syncService'
 import type { Task, Completion } from '@/types'
 
@@ -94,11 +94,10 @@ export const AdminChildMonitoringPage: FC = () => {
         db.completions.toArray(),
       ])
 
-      // 1. Filter tasks for this child
+      // 1. Filter tasks for this child (supports multiple assigned children)
       const childTasks = allTasks.filter((t) => {
         if (!t.activo) return false
-        const asig = t.asignadoA?.toLowerCase()
-        return t.asignadoA === selectedChildId || (username && asig === username)
+        return isTaskAssignedToChild(t, selectedChildId, username)
       })
 
       // 2. Filter today's completions for this child

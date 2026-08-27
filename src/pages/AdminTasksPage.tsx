@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { useAdminStore } from '@/features/admin'
 import { useSyncStore } from '@/features/sync'
-import { formatTaskFrequency } from '@/lib/utils'
+import { formatTaskFrequency, isTaskAssignedToChild, getAssignedChildrenIds } from '@/lib/utils'
 import type { Task } from '@/types'
 
 export const AdminTasksPage: FC = () => {
@@ -52,7 +52,10 @@ export const AdminTasksPage: FC = () => {
 
   // Filter tasks
   const filteredTasks = tasks.filter((task) => {
-    if (selectedHijoFilter !== 'all' && task.asignadoA !== selectedHijoFilter) {
+    if (
+      selectedHijoFilter !== 'all' &&
+      !isTaskAssignedToChild(task, selectedHijoFilter, hijoMap.get(selectedHijoFilter)?.username)
+    ) {
       return false
     }
     if (selectedStatusFilter === 'active' && !task.activo) {
@@ -124,7 +127,6 @@ export const AdminTasksPage: FC = () => {
       ) : filteredTasks.length > 0 ? (
         <div className="grid grid-cols-1 gap-3.5">
           {filteredTasks.map((task) => {
-            const assignedChild = hijoMap.get(task.asignadoA)
             return (
               <Card
                 key={task.id}
@@ -157,15 +159,35 @@ export const AdminTasksPage: FC = () => {
                       </p>
                     )}
 
-                    <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400 pt-1 flex-wrap">
-                      {/* Assigned Child */}
-                      <div className="flex items-center gap-1.5">
-                        <div className="w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px] font-bold">
-                          {assignedChild?.nombre.charAt(0).toUpperCase() || 'H'}
-                        </div>
-                        <span className="font-medium text-gray-700 dark:text-gray-300">
-                          {assignedChild?.nombre || 'Hijo no asignado'}
-                        </span>
+                    <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400 pt-1 flex-wrap">
+                      {/* Assigned Children Chips */}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {getAssignedChildrenIds(task, hijos.map((h) => h.id)).length === hijos.length && hijos.length > 1 ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                            👥 Todos los hijos ({hijos.length})
+                          </span>
+                        ) : (
+                          getAssignedChildrenIds(task, hijos.map((h) => h.id)).map((childId) => {
+                            const assignedChild = hijoMap.get(childId)
+                            if (!assignedChild) return null
+                            return (
+                              <div
+                                key={childId}
+                                className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800/80 px-2 py-0.5 rounded-full text-[11px]"
+                              >
+                                <div
+                                  className="w-3.5 h-3.5 rounded-full text-white flex items-center justify-center text-[9px] font-bold shrink-0"
+                                  style={{ backgroundColor: assignedChild.avatarColor || '#10b981' }}
+                                >
+                                  {assignedChild.nombre.charAt(0).toUpperCase()}
+                                </div>
+                                <span className="font-medium text-gray-700 dark:text-gray-300">
+                                  {assignedChild.nombre}
+                                </span>
+                              </div>
+                            )
+                          })
+                        )}
                       </div>
 
                       {/* Frequency */}

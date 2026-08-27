@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { format, getDay } from 'date-fns'
 import { db } from '@/db'
 import { normalizeDateString } from '@/features/sync/syncService'
+import { isTaskAssignedToChild } from '@/lib/utils'
 import type { Task, Completion, CompletionStatus, SyncQueueItem } from '@/types'
 
 export interface CompletedTaskEntry {
@@ -47,11 +48,10 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         db.completions.toArray(),
       ])
 
-      // 1. Filter tasks for this user
+      // 1. Filter tasks for this user (supports multiple children assignment)
       const userTasks = allTasks.filter((t) => {
         if (!t.activo) return false
-        const asig = t.asignadoA?.toLowerCase()
-        return t.asignadoA === userId || (username && asig === username)
+        return isTaskAssignedToChild(t, userId, username)
       })
 
       // 2. Filter completions for this user on today's date

@@ -17,7 +17,7 @@ export interface Task {
   descripcion?: string
   frecuencia: Frequency
   diasSemana?: number[] // (0=domingo...6=sábado, solo si frecuencia es 'dias_especificos')
-  asignadoA: string // (userId del hijo)
+  asignadoA: string | string[] // (userId del hijo o array de userIds/todos)
   activo: boolean
   requiereFoto?: boolean // true by default; if false, child can complete with 1 tap without camera
   createdAt: string

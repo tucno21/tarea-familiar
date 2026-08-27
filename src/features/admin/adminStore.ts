@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { db, hashPassword } from '@/db'
+import { isTaskAssignedToChild } from '@/lib/utils'
 import { useAuthStore } from '@/features/auth'
 import type { Task, Completion, User, SyncQueueItem, Frequency } from '@/types'
 
@@ -62,7 +63,7 @@ interface AdminState {
     descripcion?: string
     frecuencia: Frequency
     diasSemana?: number[]
-    asignadoA: string
+    asignadoA: string | string[]
     requiereFoto?: boolean
   }) => Promise<{ success: boolean; taskId?: string; error?: string }>
   updateTask: (
@@ -241,8 +242,9 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         return { success: false, error: 'No se puede eliminar la cuenta del administrador' }
       }
 
-      // Deactivate associated tasks instead of breaking relational data
-      const childTasks = await db.tasks.where('asignadoA').equals(id).toArray()
+      // Deactivate solely-assigned tasks instead of breaking relational data
+      const allTasks = await db.tasks.toArray()
+      const childTasks = allTasks.filter((t) => isTaskAssignedToChild(t, id, user.username))
       const deactivations = childTasks.map((t) => db.tasks.update(t.id, { activo: false }))
 
       const syncItem: SyncQueueItem = {
@@ -622,22 +624,12 @@ export const useAdminStore = create<AdminState>((set, get) => ({
         else if (c.estado === 'rechazado') entry.rejected++
       }
 
-      // Group active tasks by child
-      const tasksByChild = new Map<string, Task[]>()
-      for (const t of tasks) {
-        if (!t.activo) continue
-        let childTasks = tasksByChild.get(t.asignadoA)
-        if (!childTasks) {
-          childTasks = []
-          tasksByChild.set(t.asignadoA, childTasks)
-        }
-        childTasks.push(t)
-      }
-
-      // Calculate stats for each child
+      // Calculate stats for each child (supporting tasks assigned to multiple children)
       const stats: ChildComplianceStats[] = hijos.map((hijo) => {
         const counts = statsByChild.get(hijo.id) || { approved: 0, pending: 0, rejected: 0 }
-        const hijoTasks = tasksByChild.get(hijo.id) || []
+        const hijoTasks = tasks.filter(
+          (t) => t.activo && isTaskAssignedToChild(t, hijo.id, hijo.username)
+        )
 
         const estimatedWeekly = hijoTasks.reduce((acc, t) => {
           if (t.frecuencia === 'diaria') return acc + 7

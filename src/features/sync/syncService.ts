@@ -176,26 +176,38 @@ export async function syncTasks(): Promise<{ synced: number; failed: number }> {
       let response
 
       if (actionType === 'create') {
-        response = await postToScript('createTask', item.payload.task)
+        const taskPayload = {
+          ...item.payload.task,
+          asignadoA: Array.isArray(item.payload.task?.asignadoA)
+            ? JSON.stringify(item.payload.task.asignadoA)
+            : item.payload.task?.asignadoA,
+        }
+        response = await postToScript('createTask', taskPayload)
       } else if (actionType === 'delete') {
-        response = await postToScript('deleteTask', { taskId: item.payload?.taskId })
+        response = await postToScript('deleteTask', { taskId: item.payload.taskId })
       } else if (actionType === 'toggleActive') {
         response = await postToScript('updateTask', {
-          taskId: item.payload?.taskId,
-          updates: { activo: item.payload?.activo, updatedAt: new Date().toISOString() },
+          taskId: item.payload.taskId,
+          updates: { activo: item.payload.activo },
         })
-      } else {
+      } else if (actionType === 'update') {
+        const updatesPayload = {
+          ...(item.payload.updates || {}),
+        }
+        if (Array.isArray(updatesPayload.asignadoA)) {
+          updatesPayload.asignadoA = JSON.stringify(updatesPayload.asignadoA)
+        }
         response = await postToScript('updateTask', {
-          taskId: item.payload?.taskId,
-          updates: item.payload?.updates || item.payload,
+          taskId: item.payload.taskId,
+          updates: updatesPayload,
         })
       }
 
-      if (response.success) {
+      if (response && response.success) {
         await db.syncQueue.delete(item.id)
         synced++
       } else {
-        throw new Error(response.error || 'Error al actualizar tarea en Apps Script')
+        throw new Error(response?.error || 'Error al actualizar tarea en Apps Script')
       }
     } catch (err) {
       console.warn(`[Sync] Error al sincronizar tarea ${item.id}:`, err)
@@ -349,8 +361,28 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
             } catch {}
           }
 
+          const rawAsignado = remoteTask.asignadoA as unknown
+          let parsedAsignado: string | string[] = ''
+          if (Array.isArray(rawAsignado)) {
+            parsedAsignado = rawAsignado
+          } else if (
+            typeof rawAsignado === 'string' &&
+            rawAsignado.trim().startsWith('[') &&
+            rawAsignado.trim().endsWith(']')
+          ) {
+            try {
+              const p = JSON.parse(rawAsignado)
+              parsedAsignado = Array.isArray(p) ? p : rawAsignado
+            } catch {
+              parsedAsignado = rawAsignado
+            }
+          } else {
+            parsedAsignado = String(rawAsignado || '')
+          }
+
           await db.tasks.put({
             ...remoteTask,
+            asignadoA: parsedAsignado,
             activo: remoteTask.activo === true || String(remoteTask.activo).toLowerCase() === 'true',
             requiereFoto:
               remoteTask.requiereFoto === undefined || String(remoteTask.requiereFoto).trim() === ''

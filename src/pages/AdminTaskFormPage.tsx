@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import { Card, Button, Input } from '@/components/ui'
 import { ArrowLeft, Check, Calendar, AlertCircle } from 'lucide-react'
 import { useAdminStore } from '@/features/admin'
-import { DAYS_OF_WEEK } from '@/lib/utils'
+import { DAYS_OF_WEEK, getAssignedChildrenIds } from '@/lib/utils'
 import type { Frequency } from '@/types'
 
 export const AdminTaskFormPage: FC = () => {
@@ -18,7 +18,7 @@ export const AdminTaskFormPage: FC = () => {
   const [descripcion, setDescripcion] = useState('')
   const [frecuencia, setFrecuencia] = useState<Frequency>('diaria')
   const [diasSemana, setDiasSemana] = useState<number[]>([1, 2, 3, 4, 5]) // Default Mon-Fri
-  const [asignadoA, setAsignadoA] = useState<string>('')
+  const [asignadosA, setAsignadosA] = useState<string[]>([])
   const [requiereFoto, setRequiereFoto] = useState(true)
 
   const [error, setError] = useState<string | null>(null)
@@ -40,18 +40,27 @@ export const AdminTaskFormPage: FC = () => {
         if (existing.diasSemana) {
           setDiasSemana(existing.diasSemana)
         }
-        setAsignadoA(existing.asignadoA)
+        setAsignadosA(getAssignedChildrenIds(existing, hijos.map((h) => h.id)))
         setRequiereFoto(existing.requiereFoto !== false)
       }
     }
-  }, [isEditing, taskId, tasks])
+  }, [isEditing, taskId, tasks, hijos])
 
-  // Set default assigned child if not set
+  // Default to all children on new task creation if not set yet
   useEffect(() => {
-    if (!asignadoA && hijos.length > 0) {
-      setAsignadoA(hijos[0].id)
+    if (!isEditing && asignadosA.length === 0 && hijos.length > 0) {
+      setAsignadosA(hijos.map((h) => h.id))
     }
-  }, [asignadoA, hijos])
+  }, [isEditing, asignadosA.length, hijos])
+
+  const toggleChild = (childId: string) => {
+    setError(null)
+    if (asignadosA.includes(childId)) {
+      setAsignadosA(asignadosA.filter((id) => id !== childId))
+    } else {
+      setAsignadosA([...asignadosA, childId])
+    }
+  }
 
   const toggleDay = (dayValue: number) => {
     setError(null)
@@ -71,8 +80,8 @@ export const AdminTaskFormPage: FC = () => {
       return
     }
 
-    if (!asignadoA) {
-      setError('Debes asignar la tarea a un hijo.')
+    if (asignadosA.length === 0) {
+      setError('Debes seleccionar al menos a un hijo para asignarle esta tarea.')
       return
     }
 
@@ -90,7 +99,7 @@ export const AdminTaskFormPage: FC = () => {
           descripcion: descripcion.trim() || undefined,
           frecuencia,
           diasSemana: frecuencia === 'dias_especificos' ? diasSemana : undefined,
-          asignadoA,
+          asignadoA: asignadosA,
           requiereFoto,
         })
 
@@ -105,7 +114,7 @@ export const AdminTaskFormPage: FC = () => {
           descripcion: descripcion.trim() || undefined,
           frecuencia,
           diasSemana: frecuencia === 'dias_especificos' ? diasSemana : undefined,
-          asignadoA,
+          asignadoA: asignadosA,
           requiereFoto,
         })
 
@@ -179,34 +188,78 @@ export const AdminTaskFormPage: FC = () => {
             />
           </div>
 
-          {/* Assigned Child */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="asignadoA"
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-            >
-              Asignar a hijo *
-            </label>
-            <select
-              id="asignadoA"
-              value={asignadoA}
-              onChange={(e) => {
-                setAsignadoA(e.target.value)
-                setError(null)
-              }}
-              className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              required
-            >
-              {hijos.length === 0 ? (
-                <option value="">No hay hijos registrados en la base de datos</option>
-              ) : (
-                hijos.map((hijo) => (
-                  <option key={hijo.id} value={hijo.id}>
-                    {hijo.nombre} (@{hijo.username})
-                  </option>
-                ))
+          {/* Assigned Children (Multi-select Checkboxes) */}
+          <div className="space-y-2.5 pt-1">
+            <div className="flex items-center justify-between">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                ¿A quiénes aplica esta tarea? *
+              </label>
+              {hijos.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null)
+                    if (asignadosA.length === hijos.length) {
+                      setAsignadosA([])
+                    } else {
+                      setAsignadosA(hijos.map((h) => h.id))
+                    }
+                  }}
+                  className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  {asignadosA.length === hijos.length ? 'Deseleccionar todos' : 'Marcar todos los hijos'}
+                </button>
               )}
-            </select>
+            </div>
+
+            {hijos.length === 0 ? (
+              <div className="p-4 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900 text-xs text-amber-700 dark:text-amber-300">
+                No hay hijos registrados aún. Registra primero a tus hijos en Gestión Familiar.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {hijos.map((hijo) => {
+                  const isSelected = asignadosA.includes(hijo.id)
+                  return (
+                    <button
+                      key={hijo.id}
+                      type="button"
+                      onClick={() => toggleChild(hijo.id)}
+                      className={`p-3 rounded-xl border flex items-center justify-between gap-3 text-left transition-all ${
+                        isSelected
+                          ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 text-gray-900 dark:text-white shadow-2xs'
+                          : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className="w-7 h-7 rounded-full text-white flex items-center justify-center text-xs font-bold shrink-0"
+                          style={{ backgroundColor: hijo.avatarColor || '#10b981' }}
+                        >
+                          {hijo.nombre.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="truncate">
+                          <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                            {hijo.nombre}
+                          </p>
+                          <p className="text-[10px] text-gray-400 truncate">@{hijo.username}</p>
+                        </div>
+                      </div>
+
+                      <div
+                        className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all shrink-0 ${
+                          isSelected
+                            ? 'bg-blue-600 border-blue-600 text-white'
+                            : 'border-gray-300 dark:border-gray-600 bg-transparent'
+                        }`}
+                      >
+                        {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </div>
 
           {/* Frequency Selector */}
