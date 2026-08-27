@@ -357,7 +357,7 @@ export const AppShell: FC = () => {
                       <Shield className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                     </div>
                     <span className="text-[11px] text-gray-500 dark:text-gray-400 block truncate">
-                      @{currentUser.username} (Papá)
+                      @{currentUser.username} (Coach)
                     </span>
                   </div>
                 </div>

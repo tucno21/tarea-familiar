@@ -66,11 +66,11 @@ function setupInitialSheets() {
   // Semilla inicial si está vacía
   if (sheetUsers.getLastRow() <= 1) {
     sheetUsers.appendRow([
-      "user-admin-papa",
-      "papa",
+      "user-admin-coach",
+      "coach",
       "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9", // admin123 (SHA-256)
       "admin",
-      "Papá",
+      "Coach",
       "#3b82f6"
     ]);
     sheetUsers.appendRow([

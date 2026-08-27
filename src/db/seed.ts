@@ -121,11 +121,11 @@ export async function seedInitialUsers(): Promise<void> {
   if (userCount === 0) {
     const initialUsers: User[] = [
       {
-        id: 'user-admin-papa',
-        username: 'papa',
+        id: 'user-admin-coach',
+        username: 'coach',
         passwordHash: adminHash,
         role: 'admin',
-        nombre: 'Papá',
+        nombre: 'Coach',
         avatarColor: '#3b82f6',
       },
       {
@@ -144,13 +144,20 @@ export async function seedInitialUsers(): Promise<void> {
     const users = await db.users.toArray()
     for (const u of users) {
       const uname = u.username?.toLowerCase()
-      if (uname === 'papa') {
+      if (uname === 'papa' || uname === 'coach') {
         if (
           !u.passwordHash ||
           u.passwordHash === 'admin123' ||
           u.passwordHash.includes('512a208ab9e5')
         ) {
           await db.users.update(u.id, { passwordHash: adminHash })
+        }
+        // Update username and name to coach if legacy papa
+        if (uname === 'papa') {
+          await db.users.update(u.id, {
+            username: 'coach',
+            nombre: u.nombre === 'Papá' ? 'Coach' : u.nombre,
+          })
         }
       } else if (uname === 'hijo1') {
         if (

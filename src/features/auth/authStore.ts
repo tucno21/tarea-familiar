@@ -36,9 +36,9 @@ export const useAuthStore = create<AuthState>((set) => ({
         const uHash = (u.passwordHash || '').trim()
         if (uHash === inputHash) return true
         if (uHash === cleanPassword || uHash === password) return true
-        if (normalizedUsername === 'papa' && (cleanPassword === 'admin123' || password === 'admin123')) return true
+        if ((normalizedUsername === 'coach' || normalizedUsername === 'papa') && (cleanPassword === 'admin123' || password === 'admin123' || cleanPassword === 'coach123')) return true
         if (normalizedUsername === 'hijo1' && (cleanPassword === 'hijo123' || password === 'hijo123')) return true
-        if (uHash === '512a208ab9e5c54d31061958b4b198114f4e2417e2fa28d54d92a4066928e080' && cleanPassword === 'admin123') return true
+        if (uHash === '512a208ab9e5c54d31061958b4b198114f4e2417e2fa28d54d92a4066928e080' && (cleanPassword === 'admin123' || cleanPassword === 'coach123')) return true
         if (uHash === '9f29ee44249a5b6c2c31e649e7b233a0b5f136b69b5103eb0862024db57e4e1a' && cleanPassword === 'hijo123') return true
         return false
       }

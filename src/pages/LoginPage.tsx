@@ -101,7 +101,7 @@ export const LoginPage: FC = () => {
               id="username"
               type="text"
               label="Usuario"
-              placeholder="Ej. papa, hijo1"
+              placeholder="Ej. coach, hijo1"
               value={username}
               onChange={(e) => {
                 setUsername(e.target.value)
@@ -160,9 +160,9 @@ export const LoginPage: FC = () => {
               <button
                 type="button"
                 className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-medium hover:bg-blue-100 transition-colors"
-                onClick={() => { setUsername('papa'); setPassword('admin123'); }}
+                onClick={() => { setUsername('coach'); setPassword('admin123'); }}
               >
-                👑 <strong>papa</strong>
+                👑 <strong>coach</strong>
               </button>
               <button
                 type="button"
