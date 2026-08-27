@@ -14,6 +14,7 @@ const AdminReviewPage = lazy(() => import('@/pages/AdminReviewPage'))
 const AdminHistoryPage = lazy(() => import('@/pages/AdminHistoryPage'))
 const AdminUsersPage = lazy(() => import('@/pages/AdminUsersPage'))
 const AdminSettingsPage = lazy(() => import('@/pages/AdminSettingsPage'))
+const AdminChildMonitoringPage = lazy(() => import('@/pages/AdminChildMonitoringPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 
 // Root Redirect Component according to role
@@ -78,7 +79,19 @@ export const router = createBrowserRouter([
         children: [
           {
             path: '/admin',
+            element: <AdminChildMonitoringPage />,
+          },
+          {
+            path: '/admin/dashboard',
             element: <AdminDashboardPage />,
+          },
+          {
+            path: '/admin/monitoreo',
+            element: <Navigate to="/admin" replace />,
+          },
+          {
+            path: '/admin/revision',
+            element: <AdminReviewPage />,
           },
           {
             path: '/admin/tareas',
@@ -91,10 +104,6 @@ export const router = createBrowserRouter([
           {
             path: '/admin/tareas/:taskId/editar',
             element: <AdminTaskFormPage />,
-          },
-          {
-            path: '/admin/revision',
-            element: <AdminReviewPage />,
           },
           {
             path: '/admin/historial',

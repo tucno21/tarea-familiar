@@ -10,6 +10,7 @@ import {
   Users,
   Settings,
   ArrowRight,
+  Eye,
 } from 'lucide-react'
 import { useAdminStore, type ChildComplianceStats } from '@/features/admin'
 
@@ -172,7 +173,22 @@ export const AdminDashboardPage: FC = () => {
       </Card>
 
       {/* Quick Navigation Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="p-5 space-y-3 border-blue-200/80 dark:border-blue-900/50 bg-blue-50/30 dark:bg-blue-950/20">
+          <div className="flex items-center gap-2 font-bold text-sm text-gray-900 dark:text-white">
+            <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <h3>Actividades de Hoy</h3>
+          </div>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Monitorea en tiempo real las tareas pendientes y completadas de cada hijo.
+          </p>
+          <Link to="/admin/monitoreo" className="inline-block pt-1">
+            <Button size="sm" className="gap-1.5 text-xs bg-blue-600 hover:bg-blue-700">
+              Ver por hijo
+            </Button>
+          </Link>
+        </Card>
+
         <Card className="p-5 space-y-3 border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-2 font-bold text-sm text-gray-900 dark:text-white">
             <Camera className="w-4 h-4 text-amber-500" />

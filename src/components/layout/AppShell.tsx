@@ -19,6 +19,7 @@ import {
   Menu,
   X,
   Shield,
+  Eye,
 } from 'lucide-react'
 import { useAuthStore } from '@/features/auth'
 import { useSyncStore } from '@/features/sync'
@@ -133,7 +134,8 @@ export const AppShell: FC = () => {
 
   // ALL Admin Navigation Items (used in the Left Side Drawer)
   const fullAdminNavItems = [
-    { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, badge: null },
+    { label: 'Actividades de Hoy', href: '/admin', icon: Eye, badge: null },
+    { label: 'Panel de Control', href: '/admin/dashboard', icon: LayoutDashboard, badge: null },
     {
       label: 'Revisión de Fotos',
       href: '/admin/revision',
@@ -147,9 +149,9 @@ export const AppShell: FC = () => {
     { label: 'Configuración y PWA', href: '/admin/configuracion', icon: Settings, badge: null },
   ]
 
-  // BOTTOM NAVIGATION (Exactly 3 items for Admin: Dashboard, Revisión, Historial)
+  // BOTTOM NAVIGATION (Exactly 3 items for Admin: Hoy, Revisión, Historial)
   const adminBottomNavItems = [
-    { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, badge: null },
+    { label: 'Hoy', href: '/admin', icon: Eye, badge: null },
     {
       label: 'Revisión',
       href: '/admin/revision',
