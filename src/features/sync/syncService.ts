@@ -284,12 +284,45 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
     const tasksResp = await postToScript<Task[]>('getTasks')
     if (tasksResp.success && Array.isArray(tasksResp.data)) {
       if (tasksResp.data.length > 0) {
-        // If remote has tasks, ensure local mirrors remote tasks
+        // Collect all pending task sync item IDs from queue
+        const pendingTaskSyncs = await db.syncQueue.where('tipo').equals('task').toArray()
+        const pendingTaskIds = new Set(
+          pendingTaskSyncs.map((item) => item.payload?.taskId || item.payload?.task?.id).filter(Boolean)
+        )
+
         for (const remoteTask of tasksResp.data) {
           if (remoteTask && remoteTask.id) {
+            // NEVER overwrite a local task that is currently in the sync queue!
+            if (pendingTaskIds.has(remoteTask.id)) {
+              continue
+            }
+
+            const localTask = await db.tasks.get(remoteTask.id)
+            if (localTask) {
+              // If local task was updated more recently than remote, keep local version
+              if (localTask.updatedAt && remoteTask.updatedAt && localTask.updatedAt > remoteTask.updatedAt) {
+                continue
+              }
+            }
+
+            const rawDias = remoteTask.diasSemana as unknown
+            let parsedDias: number[] | undefined
+            if (Array.isArray(rawDias)) {
+              parsedDias = rawDias
+            } else if (typeof rawDias === 'string' && rawDias.trim()) {
+              try {
+                parsedDias = JSON.parse(rawDias)
+              } catch {}
+            }
+
             await db.tasks.put({
               ...remoteTask,
               activo: remoteTask.activo === true || String(remoteTask.activo).toLowerCase() === 'true',
+              requiereFoto:
+                remoteTask.requiereFoto === undefined || String(remoteTask.requiereFoto).trim() === ''
+                  ? true
+                  : remoteTask.requiereFoto === true || String(remoteTask.requiereFoto).toLowerCase() === 'true',
+              diasSemana: Array.isArray(parsedDias) ? parsedDias : undefined,
             })
           }
         }
@@ -299,8 +332,17 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
     // 3. Pull Completions
     const completionsResp = await postToScript<Completion[]>('getCompletions')
     if (completionsResp.success && Array.isArray(completionsResp.data)) {
+      const pendingCompSyncs = await db.syncQueue.where('tipo').equals('completion').toArray()
+      const pendingCompIds = new Set(
+        pendingCompSyncs.map((item) => item.payload?.completionId || item.id.replace('sync-comp-', '')).filter(Boolean)
+      )
+
       for (const remoteComp of completionsResp.data) {
         if (remoteComp && remoteComp.id) {
+          if (pendingCompIds.has(remoteComp.id)) {
+            continue
+          }
+
           const cleanFecha = normalizeDateString(remoteComp.fecha)
           const local = await db.completions.get(remoteComp.id)
 
@@ -335,12 +377,12 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
 }
 
 /**
- * Ejecuta una sincronización completa en orden:
- * 1. Descarga datos nuevos desde Google Apps Script (pull)
- * 2. Envía usuarios creados/modificados (push users)
- * 3. Envía tareas modificadas (push tasks)
- * 4. Envía revisiones de admin (push reviews)
- * 5. Envía evidencias y fotos comprimidas (push completions)
+ * Ejecuta una sincronización completa en orden correcto:
+ * 1. Envía usuarios creados/modificados primero (push users)
+ * 2. Envía tareas modificadas/creadas (push tasks)
+ * 3. Envía revisiones de admin (push reviews)
+ * 4. Envía evidencias y fotos comprimidas (push completions)
+ * 5. Descarga datos actualizados desde Google Apps Script (pull)
  */
 export async function runFullSync(): Promise<{
   success: boolean
@@ -348,14 +390,14 @@ export async function runFullSync(): Promise<{
   message?: string
 }> {
   try {
-    // 1. Pull remote data first
-    await pullRemoteData()
-
-    // 2. Push local pending changes in order
+    // 1. PUSH local pending changes FIRST so Google Sheets has latest edits
     await syncUsers()
     await syncTasks()
     await syncReviews()
     await syncCompletions()
+
+    // 2. PULL remote data AFTER local changes have been successfully committed to Sheets
+    await pullRemoteData()
 
     const remaining = await db.syncQueue.count()
 

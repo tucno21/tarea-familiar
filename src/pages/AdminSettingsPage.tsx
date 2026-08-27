@@ -85,7 +85,7 @@ function setupInitialSheets() {
 
   // 2. Pestaña Tareas
   const sheetTasks = getOrCreateSheet(ss, "Tareas", [
-    "id", "titulo", "descripcion", "frecuencia", "diasSemana", "asignadoA", "activo", "createdAt", "updatedAt"
+    "id", "titulo", "descripcion", "frecuencia", "diasSemana", "asignadoA", "activo", "requiereFoto", "createdAt", "updatedAt"
   ], "#1e293b");
 
   if (sheetTasks.getLastRow() <= 1) {
@@ -98,6 +98,7 @@ function setupInitialSheets() {
       "",
       "user-hijo-1",
       true,
+      true,
       nowStr,
       nowStr
     ]);
@@ -108,6 +109,7 @@ function setupInitialSheets() {
       "diaria",
       "",
       "user-hijo-1",
+      true,
       true,
       nowStr,
       nowStr
@@ -196,11 +198,18 @@ function doPost(e) {
 
     if (action === "getTasks") {
       const sheet = ss.getSheetByName("Tareas");
-      const tasks = sheetToObjects(sheet).map(t => ({
-        ...t,
-        activo: t.activo === true || t.activo === "true" || t.activo === "TRUE",
-        diasSemana: t.diasSemana ? JSON.parse(t.diasSemana) : undefined
-      }));
+      const tasks = sheetToObjects(sheet).map(t => {
+        let dias = undefined;
+        if (t.diasSemana && String(t.diasSemana).trim()) {
+          try { dias = JSON.parse(t.diasSemana); } catch (e) {}
+        }
+        return {
+          ...t,
+          activo: t.activo === true || t.activo === "true" || t.activo === "TRUE",
+          requiereFoto: t.requiereFoto === undefined || String(t.requiereFoto).trim() === "" ? true : (t.requiereFoto === true || String(t.requiereFoto).toLowerCase() === "true"),
+          diasSemana: dias
+        };
+      });
       return jsonResponse({ success: true, data: tasks });
     }
 
@@ -220,6 +229,7 @@ function doPost(e) {
         payload.diasSemana ? JSON.stringify(payload.diasSemana) : "",
         payload.asignadoA,
         payload.activo,
+        payload.requiereFoto !== false,
         payload.createdAt,
         payload.updatedAt
       ]);
@@ -228,10 +238,14 @@ function doPost(e) {
 
     if (action === "updateTask") {
       const sheet = ss.getSheetByName("Tareas");
-      updateRowById(sheet, payload.taskId, {
-        ...payload.updates,
-        diasSemana: payload.updates?.diasSemana ? JSON.stringify(payload.updates.diasSemana) : undefined
-      });
+      const updates = { ...(payload.updates || {}) };
+      if (updates.diasSemana !== undefined) {
+        updates.diasSemana = Array.isArray(updates.diasSemana) ? JSON.stringify(updates.diasSemana) : "";
+      }
+      if (updates.requiereFoto !== undefined) {
+        updates.requiereFoto = updates.requiereFoto !== false;
+      }
+      updateRowById(sheet, payload.taskId, updates);
       return jsonResponse({ success: true });
     }
 
