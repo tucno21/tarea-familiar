@@ -281,7 +281,11 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
   try {
     // 1. Pull Users
     const usersResp = await postToScript<User[]>('getUsers')
-    if (usersResp.success && Array.isArray(usersResp.data) && usersResp.data.length > 0) {
+    if (!usersResp.success) {
+      throw new Error(usersResp.error || 'No se pudieron obtener los usuarios desde Google Sheets.')
+    }
+
+    if (Array.isArray(usersResp.data) && usersResp.data.length > 0) {
       const pendingUserSyncs = await db.syncQueue.where('tipo').equals('user').toArray()
       const pendingUserIds = new Set(
         pendingUserSyncs.map((item) => item.payload?.userId || item.payload?.user?.id).filter(Boolean)
@@ -312,7 +316,11 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
 
     // 2. Pull Tasks
     const tasksResp = await postToScript<Task[]>('getTasks')
-    if (tasksResp.success && Array.isArray(tasksResp.data)) {
+    if (!tasksResp.success) {
+      throw new Error(tasksResp.error || 'No se pudieron obtener las tareas desde Google Sheets.')
+    }
+
+    if (Array.isArray(tasksResp.data)) {
       const remoteTasks = tasksResp.data
       const remoteTaskIds = new Set(remoteTasks.map((t) => t?.id).filter(Boolean))
 
@@ -397,7 +405,11 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
 
     // 3. Pull Completions
     const completionsResp = await postToScript<Completion[]>('getCompletions')
-    if (completionsResp.success && Array.isArray(completionsResp.data)) {
+    if (!completionsResp.success) {
+      throw new Error(completionsResp.error || 'No se pudieron obtener las evidencias desde Google Sheets.')
+    }
+
+    if (Array.isArray(completionsResp.data)) {
       const pendingCompSyncs = await db.syncQueue.where('tipo').equals('completion').toArray()
       const pendingCompIds = new Set(
         pendingCompSyncs.map((item) => item.payload?.completionId || item.id.replace('sync-comp-', '')).filter(Boolean)
@@ -459,13 +471,31 @@ export async function runFullSync(): Promise<{
 }> {
   try {
     // 1. PUSH local pending changes FIRST so Google Sheets has latest edits
-    await syncUsers()
-    await syncTasks()
-    await syncReviews()
-    await syncCompletions()
+    const uResult = await syncUsers()
+    if (uResult.failed > 0) {
+      throw new Error(`Falló el envío de ${uResult.failed} usuario(s) a Google Sheets.`)
+    }
+
+    const tResult = await syncTasks()
+    if (tResult.failed > 0) {
+      throw new Error(`Falló el envío de ${tResult.failed} tarea(s) a Google Sheets.`)
+    }
+
+    const rResult = await syncReviews()
+    if (rResult.failed > 0) {
+      throw new Error(`Falló el envío de ${rResult.failed} revisión(es) a Google Sheets.`)
+    }
+
+    const cResult = await syncCompletions()
+    if (cResult.failed > 0) {
+      throw new Error(`Falló el envío de ${cResult.failed} evidencia(s) a Google Sheets.`)
+    }
 
     // 2. PULL remote data AFTER local changes have been successfully committed to Sheets
-    await pullRemoteData()
+    const pullResult = await pullRemoteData()
+    if (!pullResult.success) {
+      throw new Error(pullResult.message || 'Error al descargar datos desde Google Sheets.')
+    }
 
     const remaining = await db.syncQueue.count()
 

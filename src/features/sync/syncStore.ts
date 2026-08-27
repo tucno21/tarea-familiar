@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { db } from '@/db'
+import { getAppsScriptUrl } from '@/lib/apiClient'
 import { runFullSync } from './syncService'
 import { useAuthStore } from '@/features/auth'
 import { useTaskStore } from '@/features/tasks'
@@ -11,7 +12,9 @@ interface SyncState {
   lastSyncTime: string | null
   syncError: string | null
   isOnline: boolean
+  hasScriptUrl: boolean
   setOnline: (online: boolean) => void
+  checkScriptUrl: () => boolean
   updatePendingCount: () => Promise<void>
   syncNow: () => Promise<{ success: boolean; message?: string }>
 }
@@ -22,6 +25,14 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   lastSyncTime: null,
   syncError: null,
   isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+  hasScriptUrl: Boolean(getAppsScriptUrl()),
+
+  checkScriptUrl: () => {
+    const url = getAppsScriptUrl()
+    const hasScriptUrl = Boolean(url && url.trim())
+    set({ hasScriptUrl })
+    return hasScriptUrl
+  },
 
   setOnline: (isOnline: boolean) => {
     set({ isOnline })
@@ -41,6 +52,16 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   },
 
   syncNow: async () => {
+    const hasUrl = get().checkScriptUrl()
+    if (!hasUrl) {
+      set({ isSyncing: false, syncError: null })
+      await get().updatePendingCount()
+      return {
+        success: false,
+        message: 'Modo local activo. Configura la URL de Google Apps Script para sincronizar.',
+      }
+    }
+
     const isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true
     if (!isOnline) {
       await get().updatePendingCount()

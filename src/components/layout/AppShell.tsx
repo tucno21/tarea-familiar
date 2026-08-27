@@ -16,6 +16,9 @@ import {
   WifiOff,
   CloudCheck,
   CloudUpload,
+  CloudOff,
+  AlertCircle,
+  HelpCircle,
   Menu,
   X,
   Shield,
@@ -25,6 +28,7 @@ import { useAuthStore } from '@/features/auth'
 import { useSyncStore } from '@/features/sync'
 import { useAdminStore } from '@/features/admin'
 import { ToastContainer, InstallPrompt, useToast } from '@/components/ui'
+import { SyncHelpModal } from '@/components/sync/SyncHelpModal'
 import { cn } from '@/lib/utils'
 
 export const AppShell: FC = () => {
@@ -36,6 +40,7 @@ export const AppShell: FC = () => {
 
   // Side Drawer Open State
   const [isSideMenuOpen, setIsSideMenuOpen] = useState(false)
+  const [isSyncHelpOpen, setIsSyncHelpOpen] = useState(false)
 
   useEffect(() => {
     if (isDark) {
@@ -53,6 +58,9 @@ export const AppShell: FC = () => {
   const isSyncing = useSyncStore((s) => s.isSyncing)
   const pendingCount = useSyncStore((s) => s.pendingCount)
   const isOnline = useSyncStore((s) => s.isOnline)
+  const hasScriptUrl = useSyncStore((s) => s.hasScriptUrl)
+  const checkScriptUrl = useSyncStore((s) => s.checkScriptUrl)
+  const syncError = useSyncStore((s) => s.syncError)
   const setOnline = useSyncStore((s) => s.setOnline)
   const syncNow = useSyncStore((s) => s.syncNow)
   const updatePendingCount = useSyncStore((s) => s.updatePendingCount)
@@ -66,10 +74,11 @@ export const AppShell: FC = () => {
 
   const isAdmin = currentUser?.role === 'admin'
 
-  // Close side menu on route change
+  // Close side menu on route change & verify script url
   useEffect(() => {
     setIsSideMenuOpen(false)
-  }, [location.pathname])
+    checkScriptUrl()
+  }, [location.pathname, checkScriptUrl])
 
   // Close side menu on ESC key press
   useEffect(() => {
@@ -83,6 +92,7 @@ export const AppShell: FC = () => {
   }, [])
 
   useEffect(() => {
+    checkScriptUrl()
     updatePendingCount()
     if (isAdmin) {
       loadPendingCompletions()
@@ -108,17 +118,92 @@ export const AppShell: FC = () => {
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
     }
-  }, [setOnline, syncNow, updatePendingCount, addToast, isAdmin, loadPendingCompletions])
+  }, [setOnline, syncNow, updatePendingCount, addToast, isAdmin, loadPendingCompletions, checkScriptUrl])
 
   const handleManualSync = useCallback(async () => {
     if (isSyncing) return
+
+    if (!hasScriptUrl) {
+      if (isAdmin) {
+        addToast('Configura la URL de Google Apps Script en Ajustes para sincronizar.', 'info')
+        navigate('/admin/configuracion')
+      } else {
+        addToast('Operando en modo local (sin URL de Google Sheets).', 'info')
+      }
+      return
+    }
+
+    if (!isOnline) {
+      addToast('Sin conexión a internet. Los datos están guardados en tu dispositivo.', 'info')
+      return
+    }
+
     const result = await syncNow()
     if (result.success) {
       addToast('Sincronización completada con éxito', 'success')
     } else {
-      addToast(result.message || 'Error al sincronizar', 'error')
+      addToast(result.message || 'Error al sincronizar con Google Sheets', 'error')
     }
-  }, [isSyncing, syncNow, addToast])
+  }, [isSyncing, hasScriptUrl, isAdmin, isOnline, navigate, syncNow, addToast])
+
+  // Compute exact visual synchronization state
+  let syncBadge = {
+    icon: CloudCheck,
+    label: 'Al Día',
+    colorClass: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+    iconSpin: false,
+    tooltip: 'Todo sincronizado. Toca para actualizar.',
+    showCount: 0,
+  }
+
+  if (!hasScriptUrl) {
+    syncBadge = {
+      icon: CloudOff,
+      label: 'Modo Local',
+      colorClass: 'bg-gray-100 dark:bg-gray-800 text-gray-500 border-gray-300 dark:border-gray-700',
+      iconSpin: false,
+      tooltip: isAdmin
+        ? 'Sin conectar a Google Sheets. Toca para configurar la URL.'
+        : 'Operando en modo local del dispositivo.',
+      showCount: 0,
+    }
+  } else if (!isOnline) {
+    syncBadge = {
+      icon: WifiOff,
+      label: 'Sin Conexión',
+      colorClass: 'bg-gray-100 dark:bg-gray-800 text-gray-500 border-gray-300 dark:border-gray-700',
+      iconSpin: false,
+      tooltip: 'Sin internet. Los datos se guardan en el dispositivo y se subirán al reconectarte.',
+      showCount: pendingCount,
+    }
+  } else if (isSyncing) {
+    syncBadge = {
+      icon: RefreshCw,
+      label: 'Sincronizando',
+      colorClass: 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 border-blue-200 dark:border-blue-800',
+      iconSpin: true,
+      tooltip: 'Sincronizando con Google Sheets...',
+      showCount: 0,
+    }
+  } else if (syncError) {
+    syncBadge = {
+      icon: AlertCircle,
+      label: 'Reintentar Sync',
+      colorClass: 'bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 border-red-200 dark:border-red-800 animate-pulse',
+      iconSpin: false,
+      tooltip: `Error al sincronizar (${syncError}). Toca para reintentar.`,
+      showCount: pendingCount,
+    }
+  } else if (pendingCount > 0) {
+    syncBadge = {
+      icon: CloudUpload,
+      label: `${pendingCount} pend.`,
+      colorClass: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+      iconSpin: false,
+      tooltip: `${pendingCount} cambio(s) pendientes por subir. Toca para sincronizar.`,
+      showCount: pendingCount,
+    }
+  }
 
   const toggleDarkMode = useCallback(() => {
     setIsDark((prev) => !prev)
@@ -210,49 +295,39 @@ export const AppShell: FC = () => {
 
           {/* Right Header Actions & Sync Status */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Sync Status Button */}
-            <button
-              type="button"
-              onClick={handleManualSync}
-              disabled={isSyncing}
-              title={
-                !isOnline
-                  ? 'Sin conexión (Modo offline)'
-                  : pendingCount > 0
-                    ? `${pendingCount} cambio(s) pendientes. Toca para sincronizar.`
-                    : 'Todo sincronizado. Toca para actualizar.'
-              }
-              className={cn(
-                'flex items-center gap-1 text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 rounded-full border transition-all active:scale-95 font-medium',
-                !isOnline
-                  ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 border-gray-200 dark:border-gray-700'
-                  : isSyncing
-                    ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 border-blue-200 dark:border-blue-800'
-                    : pendingCount > 0
-                      ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
-                      : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-              )}
-            >
-              {isSyncing ? (
-                <RefreshCw className="w-3 h-3 animate-spin text-blue-600 dark:text-blue-400" />
-              ) : !isOnline ? (
-                <WifiOff className="w-3 h-3 text-gray-400" />
-              ) : pendingCount > 0 ? (
-                <CloudUpload className="w-3 h-3 text-amber-500" />
-              ) : (
-                <CloudCheck className="w-3 h-3 text-emerald-500" />
-              )}
+            {/* Sync Status Button with 6 Smart States */}
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleManualSync}
+                disabled={isSyncing}
+                title={syncBadge.tooltip}
+                className={cn(
+                  'flex items-center gap-1.5 text-[11px] sm:text-xs p-1.5 sm:px-2.5 sm:py-1 rounded-full border transition-all active:scale-95 font-semibold shadow-2xs',
+                  syncBadge.colorClass
+                )}
+              >
+                <syncBadge.icon
+                  className={cn(
+                    'w-3.5 h-3.5 shrink-0',
+                    syncBadge.iconSpin && 'animate-spin'
+                  )}
+                />
 
-              <span className="hidden sm:inline">
-                {isSyncing
-                  ? 'Sincronizando'
-                  : !isOnline
-                    ? 'Offline'
-                    : pendingCount > 0
-                      ? `${pendingCount} pend.`
-                      : 'Sincronizado'}
-              </span>
-            </button>
+                <span className="hidden sm:inline">{syncBadge.label}</span>
+              </button>
+
+              {/* Quick Info / Legend Trigger Modal */}
+              <button
+                type="button"
+                onClick={() => setIsSyncHelpOpen(true)}
+                className="p-1 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800/80 transition-colors"
+                title="Ver guía de iconos de sincronización"
+                aria-label="Ayuda de sincronización"
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+              </button>
+            </div>
 
             {/* Current user pill */}
             {currentUser ? (
@@ -504,6 +579,12 @@ export const AppShell: FC = () => {
           })}
         </div>
       </nav>
+
+      {/* Sync Help and States Legend Modal */}
+      <SyncHelpModal
+        isOpen={isSyncHelpOpen}
+        onClose={() => setIsSyncHelpOpen(false)}
+      />
     </div>
   )
 }

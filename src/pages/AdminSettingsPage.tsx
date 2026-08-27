@@ -14,10 +14,12 @@ import {
   Link as LinkIcon,
   Database,
   Sparkles,
+  Info,
 } from 'lucide-react'
 import { getAppsScriptUrl, setAppsScriptUrl } from '@/lib/apiClient'
 import { useSyncStore } from '@/features/sync'
 import { useAuthStore } from '@/features/auth'
+import { SYNC_STATES_GUIDE } from '@/components/sync/SyncHelpModal'
 import { db, seedInitialUsers } from '@/db'
 
 const APP_VERSION = 'v1.2.0 (PWA Offline-First)'
@@ -666,6 +668,61 @@ export const AdminSettingsPage: FC = () => {
               <Save className="w-4 h-4" /> Guardar URL
             </Button>
           </div>
+        </div>
+      </Card>
+
+      {/* SECTION 1.5: Estados y Leyenda de Sincronización */}
+      <Card className="p-6 space-y-4 border-gray-200 dark:border-gray-800 shadow-xs">
+        <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 rounded-lg">
+              <Info className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-bold text-base text-gray-900 dark:text-white">
+                Leyenda de Estados de Sincronización
+              </h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Significado de los iconos e indicadores en la barra superior
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {SYNC_STATES_GUIDE.map((item) => {
+            const Icon = item.icon
+            return (
+              <div
+                key={item.state}
+                className="p-3.5 rounded-xl bg-gray-50/70 dark:bg-gray-800/40 border border-gray-200/80 dark:border-gray-800 flex flex-col justify-between space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div
+                    className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 shadow-2xs ${item.badgeColor}`}
+                  >
+                    <Icon className={`w-4 h-4 ${'iconSpin' in item && item.iconSpin ? 'animate-spin' : ''}`} />
+                  </div>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${item.badgeColor}`}>
+                    {item.state}
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <h3 className="font-bold text-xs text-gray-900 dark:text-white">
+                    {item.title}
+                  </h3>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
+                    {item.desc}
+                  </p>
+                </div>
+
+                <p className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold pt-1 border-t border-gray-100 dark:border-gray-800/60">
+                  👉 {item.actionText}
+                </p>
+              </div>
+            )
+          })}
         </div>
       </Card>
 
