@@ -728,7 +728,7 @@ export const AdminSettingsPage: FC = () => {
               </div>
               <p>
                 La aplicación volverá a su estado de fábrica con los usuarios de prueba por defecto
-                (<strong>papa</strong> y <strong>hijo1</strong>).
+                (<strong>coach</strong> y <strong>hijo1</strong>).
               </p>
             </div>
 

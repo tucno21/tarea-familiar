@@ -203,7 +203,7 @@ export const AdminUsersPage: FC = () => {
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-            Administra los datos de acceso del Papá y gestiona a los Hijos de la familia
+            Administra los datos de acceso del Coach y gestiona a los Hijos de la familia
           </p>
         </div>
 
@@ -215,11 +215,11 @@ export const AdminUsersPage: FC = () => {
         </Button>
       </div>
 
-      {/* SECTION 1: PAPÁ / ADMIN PROFILE */}
+      {/* SECTION 1: COACH / ADMIN PROFILE */}
       <div className="space-y-3">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
           <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-          <span>Perfil del Administrador (Papá)</span>
+          <span>Perfil del Administrador (Coach)</span>
         </div>
 
         {adminUser ? (
@@ -238,7 +238,7 @@ export const AdminUsersPage: FC = () => {
                     {adminUser.nombre}
                   </h2>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
-                    👑 Papá / Administrador
+                    👑 Coach / Administrador
                   </span>
                 </div>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -356,7 +356,7 @@ export const AdminUsersPage: FC = () => {
               <div className="flex items-center gap-2">
                 <Shield className="w-5 h-5 text-blue-600" />
                 <h3 className="font-bold text-base text-gray-900 dark:text-white">
-                  Actualizar Datos del Papá (Admin)
+                  Actualizar Datos de Coach (Admin)
                 </h3>
               </div>
               <button
@@ -368,23 +368,33 @@ export const AdminUsersPage: FC = () => {
             </div>
 
             <form onSubmit={handleSaveAdminProfile} className="space-y-4 text-xs sm:text-sm">
-              <Input
-                id="adminNombre"
-                label="Nombre para mostrar"
-                placeholder="Ej. Papá Carlos"
-                value={adminNombre}
-                onChange={(e) => setAdminNombre(e.target.value)}
-                required
-              />
+              <div className="space-y-1">
+                <Input
+                  id="adminNombre"
+                  label="Nombre para mostrar (Bloqueado)"
+                  placeholder="Coach"
+                  value={adminNombre}
+                  disabled
+                  className="opacity-75 bg-gray-100 dark:bg-gray-800/80 cursor-not-allowed select-none"
+                />
+                <p className="text-[10px] text-gray-400 dark:text-gray-500">
+                  El nombre de la cuenta principal está fijado por el sistema.
+                </p>
+              </div>
 
-              <Input
-                id="adminUsername"
-                label="Nombre de Usuario (Login)"
-                placeholder="papa"
-                value={adminUsername}
-                onChange={(e) => setAdminUsername(e.target.value)}
-                required
-              />
+              <div className="space-y-1">
+                <Input
+                  id="adminUsername"
+                  label="Nombre de Usuario - Login (Bloqueado)"
+                  placeholder="coach"
+                  value={adminUsername}
+                  disabled
+                  className="opacity-75 bg-gray-100 dark:bg-gray-800/80 cursor-not-allowed select-none"
+                />
+                <p className="text-[10px] text-gray-400 dark:text-gray-500">
+                  El usuario de acceso de la cuenta principal está fijado por el sistema.
+                </p>
+              </div>
 
               <div className="space-y-1">
                 <Input
