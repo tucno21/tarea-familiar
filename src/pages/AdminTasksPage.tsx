@@ -1,22 +1,32 @@
 import { useState, useEffect, type FC } from 'react'
 import { Link } from 'react-router-dom'
-import { Card, Button } from '@/components/ui'
+import { Card, Button, useToast } from '@/components/ui'
 import {
   CheckSquare,
   Plus,
   Edit2,
-  Power,
+  Trash2,
+  Eye,
+  EyeOff,
   Calendar,
   Filter,
+  AlertTriangle,
+  X,
 } from 'lucide-react'
 import { useAdminStore } from '@/features/admin'
+import { useSyncStore } from '@/features/sync'
 import { formatTaskFrequency } from '@/lib/utils'
+import type { Task } from '@/types'
 
 export const AdminTasksPage: FC = () => {
-  const { tasks, hijos, loadTasks, loadHijos, toggleTaskActive, isLoading } = useAdminStore()
+  const { addToast } = useToast()
+  const { syncNow } = useSyncStore()
+  const { tasks, hijos, loadTasks, loadHijos, toggleTaskActive, deleteTask, isLoading } = useAdminStore()
 
   const [selectedHijoFilter, setSelectedHijoFilter] = useState<string>('all')
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<'all' | 'active' | 'inactive'>('all')
+  const [deletingTask, setDeletingTask] = useState<Task | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
     loadTasks()
@@ -24,6 +34,21 @@ export const AdminTasksPage: FC = () => {
   }, [loadTasks, loadHijos])
 
   const hijoMap = new Map(hijos.map((h) => [h.id, h]))
+
+  const handleConfirmDeleteTask = async () => {
+    if (!deletingTask) return
+    setIsDeleting(true)
+    const res = await deleteTask(deletingTask.id)
+    setIsDeleting(false)
+
+    if (res.success) {
+      addToast(`Tarea "${deletingTask.titulo}" eliminada exitosamente`, 'success')
+      setDeletingTask(null)
+      syncNow()
+    } else {
+      addToast(res.error || 'Error al eliminar la tarea', 'error')
+    }
+  }
 
   // Filter tasks
   const filteredTasks = tasks.filter((task) => {
@@ -157,7 +182,25 @@ export const AdminTasksPage: FC = () => {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                  <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => toggleTaskActive(task.id)}
+                      className={`p-2 rounded-xl border transition-all ${
+                        task.activo
+                          ? 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 shadow-2xs'
+                          : 'border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700'
+                      }`}
+                      title={
+                        task.activo
+                          ? 'Tarea visible / activa (Clic para ocultar/desactivar)'
+                          : 'Tarea oculta / inactiva (Clic para activar/mostrar)'
+                      }
+                      aria-label={task.activo ? 'Desactivar tarea' : 'Activar tarea'}
+                    >
+                      {task.activo ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                    </button>
+
                     <Link to={`/admin/tareas/${task.id}/editar`}>
                       <Button
                         size="sm"
@@ -172,16 +215,11 @@ export const AdminTasksPage: FC = () => {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => toggleTaskActive(task.id)}
-                      className={`gap-1.5 text-xs py-1.5 px-3 ${
-                        task.activo
-                          ? 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40'
-                          : 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-                      }`}
-                      title={task.activo ? 'Desactivar tarea' : 'Activar tarea'}
+                      onClick={() => setDeletingTask(task)}
+                      className="gap-1.5 text-xs py-1.5 px-3 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40"
+                      title="Eliminar tarea definitivamente"
                     >
-                      <Power className="w-3.5 h-3.5" />
-                      {task.activo ? 'Desactivar' : 'Activar'}
+                      <Trash2 className="w-3.5 h-3.5" /> Eliminar
                     </Button>
                   </div>
                 </div>
@@ -210,6 +248,60 @@ export const AdminTasksPage: FC = () => {
             </Button>
           </Link>
         </Card>
+      )}
+
+      {/* CONFIRM DELETE TASK MODAL */}
+      {deletingTask && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in duration-150">
+          <Card className="w-full max-w-md p-6 shadow-2xl space-y-4 border-gray-200 dark:border-gray-800">
+            <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
+              <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
+                <Trash2 className="w-5 h-5" />
+                <h3 className="font-bold text-base text-gray-900 dark:text-white">
+                  ¿Eliminar Tarea?
+                </h3>
+              </div>
+              <button
+                onClick={() => setDeletingTask(null)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 text-xs sm:text-sm text-gray-600 dark:text-gray-300">
+              <p>
+                ¿Estás seguro de que deseas eliminar permanentemente la tarea{' '}
+                <strong className="text-gray-900 dark:text-white">"{deletingTask.titulo}"</strong>?
+              </p>
+              <div className="p-3 bg-red-50 dark:bg-red-950/40 rounded-xl border border-red-200 dark:border-red-900 flex items-start gap-2.5 text-red-700 dark:text-red-300 text-xs font-medium">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  Esta acción eliminará la tarea de este dispositivo, de la base de datos de Google Sheets y de todos los demás celulares/computadoras sincronizados.
+                </span>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDeletingTask(null)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                size="sm"
+                disabled={isDeleting}
+                onClick={handleConfirmDeleteTask}
+                className="bg-red-600 hover:bg-red-700 text-white font-bold"
+              >
+                {isDeleting ? 'Eliminando...' : 'Sí, Eliminar Tarea'}
+              </Button>
+            </div>
+          </Card>
+        </div>
       )}
     </div>
   )

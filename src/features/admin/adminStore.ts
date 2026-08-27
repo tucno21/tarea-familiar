@@ -69,6 +69,7 @@ interface AdminState {
     id: string,
     updates: Partial<Omit<Task, 'id' | 'createdAt'>>
   ) => Promise<{ success: boolean; error?: string }>
+  deleteTask: (id: string) => Promise<{ success: boolean; error?: string }>
   toggleTaskActive: (id: string) => Promise<void>
 
   // Review & Completion actions
@@ -417,6 +418,31 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       return {
         success: false,
         error: err instanceof Error ? err.message : 'Error al actualizar la tarea',
+      }
+    }
+  },
+
+  deleteTask: async (id) => {
+    try {
+      const syncItem: SyncQueueItem = {
+        id: `sync-task-del-${id}-${Date.now()}`,
+        tipo: 'task',
+        payload: { action: 'delete', taskId: id },
+        intentos: 0,
+      }
+
+      await Promise.all([
+        db.tasks.delete(id),
+        db.syncQueue.add(syncItem),
+      ])
+
+      await get().loadTasks()
+      return { success: true }
+    } catch (err) {
+      console.error('Error deleting task:', err)
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Error al eliminar la tarea',
       }
     }
   },

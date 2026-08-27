@@ -300,48 +300,64 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
     // 2. Pull Tasks
     const tasksResp = await postToScript<Task[]>('getTasks')
     if (tasksResp.success && Array.isArray(tasksResp.data)) {
-      if (tasksResp.data.length > 0) {
-        // Collect all pending task sync item IDs from queue
-        const pendingTaskSyncs = await db.syncQueue.where('tipo').equals('task').toArray()
-        const pendingTaskIds = new Set(
-          pendingTaskSyncs.map((item) => item.payload?.taskId || item.payload?.task?.id).filter(Boolean)
-        )
+      const remoteTasks = tasksResp.data
+      const remoteTaskIds = new Set(remoteTasks.map((t) => t?.id).filter(Boolean))
 
-        for (const remoteTask of tasksResp.data) {
-          if (remoteTask && remoteTask.id) {
-            // NEVER overwrite a local task that is currently in the sync queue!
-            if (pendingTaskIds.has(remoteTask.id)) {
+      // Collect all pending task sync item IDs and pending creations from queue
+      const pendingTaskSyncs = await db.syncQueue.where('tipo').equals('task').toArray()
+      const pendingTaskIds = new Set(
+        pendingTaskSyncs.map((item) => item.payload?.taskId || item.payload?.task?.id).filter(Boolean)
+      )
+      const pendingCreateIds = new Set(
+        pendingTaskSyncs
+          .filter((item) => item.payload?.action === 'create')
+          .map((item) => item.payload?.task?.id)
+          .filter(Boolean)
+      )
+
+      // RECONCILIATION: If a local task is no longer in remote tasks and is NOT pending creation,
+      // it was deleted on another device or in Google Sheets. Delete it from local IndexedDB!
+      const localTasks = await db.tasks.toArray()
+      for (const local of localTasks) {
+        if (!remoteTaskIds.has(local.id) && !pendingCreateIds.has(local.id)) {
+          await db.tasks.delete(local.id)
+        }
+      }
+
+      for (const remoteTask of remoteTasks) {
+        if (remoteTask && remoteTask.id) {
+          // NEVER overwrite a local task that is currently in the sync queue!
+          if (pendingTaskIds.has(remoteTask.id)) {
+            continue
+          }
+
+          const localTask = await db.tasks.get(remoteTask.id)
+          if (localTask) {
+            // If local task was updated more recently than remote, keep local version
+            if (localTask.updatedAt && remoteTask.updatedAt && localTask.updatedAt > remoteTask.updatedAt) {
               continue
             }
-
-            const localTask = await db.tasks.get(remoteTask.id)
-            if (localTask) {
-              // If local task was updated more recently than remote, keep local version
-              if (localTask.updatedAt && remoteTask.updatedAt && localTask.updatedAt > remoteTask.updatedAt) {
-                continue
-              }
-            }
-
-            const rawDias = remoteTask.diasSemana as unknown
-            let parsedDias: number[] | undefined
-            if (Array.isArray(rawDias)) {
-              parsedDias = rawDias
-            } else if (typeof rawDias === 'string' && rawDias.trim()) {
-              try {
-                parsedDias = JSON.parse(rawDias)
-              } catch {}
-            }
-
-            await db.tasks.put({
-              ...remoteTask,
-              activo: remoteTask.activo === true || String(remoteTask.activo).toLowerCase() === 'true',
-              requiereFoto:
-                remoteTask.requiereFoto === undefined || String(remoteTask.requiereFoto).trim() === ''
-                  ? true
-                  : remoteTask.requiereFoto === true || String(remoteTask.requiereFoto).toLowerCase() === 'true',
-              diasSemana: Array.isArray(parsedDias) ? parsedDias : undefined,
-            })
           }
+
+          const rawDias = remoteTask.diasSemana as unknown
+          let parsedDias: number[] | undefined
+          if (Array.isArray(rawDias)) {
+            parsedDias = rawDias
+          } else if (typeof rawDias === 'string' && rawDias.trim()) {
+            try {
+              parsedDias = JSON.parse(rawDias)
+            } catch {}
+          }
+
+          await db.tasks.put({
+            ...remoteTask,
+            activo: remoteTask.activo === true || String(remoteTask.activo).toLowerCase() === 'true',
+            requiereFoto:
+              remoteTask.requiereFoto === undefined || String(remoteTask.requiereFoto).trim() === ''
+                ? true
+                : remoteTask.requiereFoto === true || String(remoteTask.requiereFoto).toLowerCase() === 'true',
+            diasSemana: Array.isArray(parsedDias) ? parsedDias : undefined,
+          })
         }
       }
     }
