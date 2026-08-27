@@ -1,16 +1,12 @@
 import { useState, useEffect, type FC } from 'react'
 import { Link } from 'react-router-dom'
-import { Card, Button } from '@/components/ui'
+import { Card } from '@/components/ui'
 import {
   Camera,
   CheckSquare,
-  History,
-  PlusCircle,
   TrendingUp,
   Users,
-  Settings,
   ArrowRight,
-  Eye,
 } from 'lucide-react'
 import { useAdminStore, type ChildComplianceStats } from '@/features/admin'
 
@@ -32,18 +28,11 @@ export const AdminDashboardPage: FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Panel de Control</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Resumen de cumplimiento familiar y cola de revisión
-          </p>
-        </div>
-        <Link to="/admin/tareas/nueva">
-          <Button className="gap-2 self-start bg-blue-600 hover:bg-blue-700">
-            <PlusCircle className="w-4 h-4" /> Nueva Tarea
-          </Button>
-        </Link>
+      <div>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Panel de Control</h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Resumen de cumplimiento familiar y cola de revisión
+        </p>
       </div>
 
       {/* Main Metric Cards */}
@@ -171,71 +160,9 @@ export const AdminDashboardPage: FC = () => {
           </div>
         )}
       </Card>
-
-      {/* Quick Navigation Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-5 space-y-3 border-blue-200/80 dark:border-blue-900/50 bg-blue-50/30 dark:bg-blue-950/20">
-          <div className="flex items-center gap-2 font-bold text-sm text-gray-900 dark:text-white">
-            <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <h3>Actividades de Hoy</h3>
-          </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Monitorea en tiempo real las tareas pendientes y completadas de cada hijo.
-          </p>
-          <Link to="/admin/monitoreo" className="inline-block pt-1">
-            <Button size="sm" className="gap-1.5 text-xs bg-blue-600 hover:bg-blue-700">
-              Ver por hijo
-            </Button>
-          </Link>
-        </Card>
-
-        <Card className="p-5 space-y-3 border-gray-200 dark:border-gray-800">
-          <div className="flex items-center gap-2 font-bold text-sm text-gray-900 dark:text-white">
-            <Camera className="w-4 h-4 text-amber-500" />
-            <h3>Cola de Revisión</h3>
-          </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Aprueba o rechaza las fotos de las tareas que tus hijos han enviado hoy.
-          </p>
-          <Link to="/admin/revision" className="inline-block pt-1">
-            <Button size="sm" variant="outline" className="gap-1.5 text-xs">
-              Ir a revisar ({pendingReviewCount})
-            </Button>
-          </Link>
-        </Card>
-
-        <Card className="p-5 space-y-3 border-gray-200 dark:border-gray-800">
-          <div className="flex items-center gap-2 font-bold text-sm text-gray-900 dark:text-white">
-            <History className="w-4 h-4 text-blue-500" />
-            <h3>Historial Global</h3>
-          </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Audita el registro histórico de todas las tareas y evidencias evaluadas.
-          </p>
-          <Link to="/admin/historial" className="inline-block pt-1">
-            <Button size="sm" variant="outline" className="gap-1.5 text-xs">
-              Ver historial completo
-            </Button>
-          </Link>
-        </Card>
-
-        <Card className="p-5 space-y-3 border-gray-200 dark:border-gray-800">
-          <div className="flex items-center gap-2 font-bold text-sm text-gray-900 dark:text-white">
-            <Settings className="w-4 h-4 text-indigo-500" />
-            <h3>Configuración</h3>
-          </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Gestiona la URL de Google Apps Script, tutorial, y actualización de la PWA.
-          </p>
-          <Link to="/admin/configuracion" className="inline-block pt-1">
-            <Button size="sm" variant="outline" className="gap-1.5 text-xs">
-              Abrir ajustes
-            </Button>
-          </Link>
-        </Card>
-      </div>
     </div>
   )
 }
 
 export default AdminDashboardPage
+
