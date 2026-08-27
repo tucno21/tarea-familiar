@@ -27,8 +27,12 @@ export const useAuthStore = create<AuthState>((set) => ({
       const cleanPassword = password.trim()
       const inputHash = await hashPassword(cleanPassword)
 
-      // Query user in Dexie by username
+      // Query user in Dexie by username (auto-seed if DB was reset)
       let allUsers = await db.users.toArray()
+      if (allUsers.length === 0) {
+        await seedInitialUsers()
+        allUsers = await db.users.toArray()
+      }
       let user = allUsers.find((u) => u.username?.trim().toLowerCase() === normalizedUsername)
 
       // Check if credentials match

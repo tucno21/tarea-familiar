@@ -540,14 +540,25 @@ export const AdminSettingsPage: FC = () => {
         db.syncQueue.clear(),
       ])
 
-      // 2. Re-seed default users and initial task so login works seamlessly
+      // 2. Drop and re-open database to remove any stale index locks
+      await db.delete()
+      await db.open()
+
+      // 3. Immediately re-seed factory default users and task
       await seedInitialUsers()
 
-      // 3. Clear all localStorage and sessionStorage (wipes configured Apps Script URL, active session, theme, cache)
+      // 4. Wipe all browser storage (localStorage, sessionStorage, caches)
       localStorage.clear()
       sessionStorage.clear()
 
-      // 4. Reset auth state
+      if ('caches' in window) {
+        try {
+          const cacheKeys = await caches.keys()
+          await Promise.all(cacheKeys.map((k) => caches.delete(k)))
+        } catch {}
+      }
+
+      // 5. Reset auth state
       useAuthStore.getState().logout()
 
       setShowDeleteDbModal(false)
@@ -556,7 +567,7 @@ export const AdminSettingsPage: FC = () => {
 
       setTimeout(() => {
         window.location.href = '/login'
-      }, 700)
+      }, 500)
     } catch (err) {
       console.error('Error al restablecer base de datos:', err)
       addToast('Error al restablecer la base de datos', 'error')
