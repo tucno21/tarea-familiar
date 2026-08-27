@@ -132,6 +132,7 @@ export async function syncCompletions(): Promise<{ synced: number; failed: numbe
         fecha: normalizeDateString(completion.fecha),
         horaCompletado: completion.horaCompletado,
         fotoBase64,
+        tituloActividadExtra: completion.tituloActividadExtra || '',
       })
 
       if (response.success) {
@@ -415,15 +416,17 @@ export async function pullRemoteData(): Promise<{ success: boolean; message?: st
             await db.completions.put({
               ...remoteComp,
               fecha: cleanFecha,
+              tituloActividadExtra: remoteComp.tituloActividadExtra || (remoteComp as unknown as { taskTitulo?: string }).taskTitulo,
               sincronizado: true,
             })
           } else {
-            // Update status, comments, and remote photo URL from Google Sheets
+            // Update status, comments, remote photo URL, and extra title from Google Sheets
             await db.completions.update(remoteComp.id, {
               fecha: cleanFecha || local.fecha,
               estado: remoteComp.estado || local.estado,
               fotoRemotaUrl: remoteComp.fotoRemotaUrl || local.fotoRemotaUrl,
               comentarioAdmin: remoteComp.comentarioAdmin || local.comentarioAdmin,
+              tituloActividadExtra: remoteComp.tituloActividadExtra || local.tituloActividadExtra,
               sincronizado: true,
             })
           }

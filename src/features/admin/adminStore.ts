@@ -489,11 +489,27 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       const taskMap = new Map(tasks.map((t) => [t.id, t]))
       const userMap = new Map(users.map((u) => [u.id, u]))
 
-      const enriched: EnrichedCompletion[] = completions.map((comp) => ({
-        completion: comp,
-        task: taskMap.get(comp.taskId),
-        user: userMap.get(comp.userId),
-      }))
+      const enriched: EnrichedCompletion[] = completions.map((comp) => {
+        let task = taskMap.get(comp.taskId)
+        if (!task && (comp.tituloActividadExtra || comp.taskId?.startsWith('extra-'))) {
+          task = {
+            id: comp.taskId,
+            titulo: comp.tituloActividadExtra || 'Actividad Extra',
+            descripcion: 'Actividad espontánea registrada por el hijo',
+            frecuencia: 'diaria',
+            asignadoA: comp.userId,
+            activo: true,
+            requiereFoto: Boolean(comp.fotoLocalBlob || comp.fotoRemotaUrl),
+            createdAt: comp.createdAt,
+            updatedAt: comp.createdAt,
+          }
+        }
+        return {
+          completion: comp,
+          task,
+          user: userMap.get(comp.userId),
+        }
+      })
 
       // Sort newest first
       enriched.sort((a, b) => {
@@ -583,11 +599,27 @@ export const useAdminStore = create<AdminState>((set, get) => ({
       const taskMap = new Map(tasks.map((t) => [t.id, t]))
       const userMap = new Map(users.map((u) => [u.id, u]))
 
-      const enriched: EnrichedCompletion[] = completions.map((comp) => ({
-        completion: comp,
-        task: taskMap.get(comp.taskId),
-        user: userMap.get(comp.userId),
-      }))
+      const enriched: EnrichedCompletion[] = completions.map((comp) => {
+        let task = taskMap.get(comp.taskId)
+        if (!task && (comp.tituloActividadExtra || comp.taskId?.startsWith('extra-'))) {
+          task = {
+            id: comp.taskId,
+            titulo: comp.tituloActividadExtra || 'Actividad Extra',
+            descripcion: 'Actividad espontánea registrada por el hijo',
+            frecuencia: 'diaria',
+            asignadoA: comp.userId,
+            activo: true,
+            requiereFoto: Boolean(comp.fotoLocalBlob || comp.fotoRemotaUrl),
+            createdAt: comp.createdAt,
+            updatedAt: comp.createdAt,
+          }
+        }
+        return {
+          completion: comp,
+          task,
+          user: userMap.get(comp.userId),
+        }
+      })
 
       enriched.sort((a, b) => {
         const timeA = new Date(`${a.completion.fecha}T${a.completion.horaCompletado || '00:00:00'}`).getTime()

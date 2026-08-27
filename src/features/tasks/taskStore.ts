@@ -17,6 +17,7 @@ interface TaskState {
   error: string | null
   loadTodayTasks: (userId: string) => Promise<void>
   completeTask: (taskId: string, userId: string, photoBlob?: Blob) => Promise<{ success: boolean; error?: string }>
+  submitExtraTask: (userId: string, titulo: string, photoBlob?: Blob) => Promise<{ success: boolean; error?: string }>
 }
 
 function isDateToday(compFecha: unknown, todayDate: string): boolean {
@@ -89,6 +90,24 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         }
       }
 
+      // 4. Also add spontaneous extra activities completed today
+      for (const comp of todayCompletions) {
+        if (comp.tituloActividadExtra || comp.taskId.startsWith('extra-')) {
+          const extraTask: Task = {
+            id: comp.taskId,
+            titulo: comp.tituloActividadExtra || 'Actividad Extra',
+            descripcion: 'Actividad espontánea registrada hoy',
+            frecuencia: 'diaria',
+            asignadoA: userId,
+            activo: true,
+            requiereFoto: Boolean(comp.fotoLocalBlob || comp.fotoRemotaUrl),
+            createdAt: comp.createdAt,
+            updatedAt: comp.createdAt,
+          }
+          completed.push({ task: extraTask, completion: comp })
+        }
+      }
+
       set({
         pendingTasks: pending,
         completedTasks: completed,
@@ -155,6 +174,66 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       return {
         success: false,
         error: err instanceof Error ? err.message : 'Error al registrar el cumplimiento',
+      }
+    }
+  },
+
+  submitExtraTask: async (userId: string, titulo: string, photoBlob?: Blob) => {
+    try {
+      const cleanTitle = titulo.trim()
+      if (!cleanTitle) {
+        return { success: false, error: 'Por favor describe la actividad realizada' }
+      }
+
+      const now = new Date()
+      const fecha = format(now, 'yyyy-MM-dd')
+      const horaCompletado = format(now, 'HH:mm:ss')
+      const completionId = `comp-extra-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`
+      const taskId = `extra-${Date.now()}`
+
+      // 1. Create Completion in Dexie IndexedDB with custom title
+      const newCompletion: Completion = {
+        id: completionId,
+        taskId,
+        userId,
+        fecha,
+        horaCompletado,
+        fotoLocalBlob: photoBlob,
+        estado: 'pendiente_revision',
+        sincronizado: false,
+        tituloActividadExtra: cleanTitle,
+        createdAt: now.toISOString(),
+      }
+
+      // 2. Enqueue item in syncQueue for remote sync
+      const syncItem: SyncQueueItem = {
+        id: `sync-comp-${completionId}`,
+        tipo: 'completion',
+        payload: {
+          completionId,
+          taskId,
+          userId,
+          fecha,
+          horaCompletado,
+          tituloActividadExtra: cleanTitle,
+        },
+        intentos: 0,
+      }
+
+      await Promise.all([
+        db.completions.add(newCompletion),
+        db.syncQueue.add(syncItem),
+      ])
+
+      // 3. Refresh today tasks in memory
+      await get().loadTodayTasks(userId)
+
+      return { success: true }
+    } catch (err) {
+      console.error('Error submitting extra task:', err)
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Error al registrar actividad extra',
       }
     }
   },

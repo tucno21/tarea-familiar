@@ -37,6 +37,7 @@ export interface Completion {
   estado: CompletionStatus
   sincronizado: boolean
   comentarioAdmin?: string
+  tituloActividadExtra?: string
   createdAt: string
 }
 

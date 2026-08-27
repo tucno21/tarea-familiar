@@ -125,10 +125,17 @@ export const TaskCard: FC<TaskCardProps> = memo(({ task, completion, onComplete 
 
               {/* Badges / Timestamps */}
               <div className="flex items-center gap-2 pt-0.5 flex-wrap text-[11px]">
-                <span className="inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
-                  <Calendar className="w-3 h-3" />
-                  <span>{task.frecuencia === 'diaria' ? 'Diaria' : 'Días selec.'}</span>
-                </span>
+                {completion?.tituloActividadExtra || task.id.startsWith('extra-') ? (
+                  <span className="inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/60">
+                    <Sparkles className="w-3 h-3 text-amber-500" />
+                    <span>Actividad Extra</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
+                    <Calendar className="w-3 h-3" />
+                    <span>{task.frecuencia === 'diaria' ? 'Diaria' : 'Días selec.'}</span>
+                  </span>
+                )}
 
                 {isCompleted && completion && statusConfig && StatusIcon ? (
                   <span

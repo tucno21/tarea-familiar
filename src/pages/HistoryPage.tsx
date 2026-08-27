@@ -185,9 +185,16 @@ const ChildHistoryCard = memo<{ entry: ChildHistoryEntry }>(({ entry }) => {
           )}
 
           <div className="min-w-0 space-y-0.5">
-            <h4 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white truncate">
-              {task?.titulo || 'Tarea'}
-            </h4>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h4 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white truncate">
+                {completion.tituloActividadExtra || task?.titulo || 'Actividad Extra'}
+              </h4>
+              {completion.tituloActividadExtra && (
+                <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300">
+                  Extra
+                </span>
+              )}
+            </div>
             <p className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
               {formatDateTimeFriendly(completion.fecha, completion.horaCompletado)}
             </p>

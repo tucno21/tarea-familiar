@@ -162,6 +162,27 @@ export const AdminChildMonitoringPage: FC = () => {
         }
       }
 
+      // Also add spontaneous extra activities completed today
+      for (const comp of completions) {
+        if (comp.tituloActividadExtra || comp.taskId?.startsWith('extra-')) {
+          const extraTask: Task = {
+            id: comp.taskId,
+            titulo: comp.tituloActividadExtra || 'Actividad Extra',
+            descripcion: 'Actividad espontánea registrada por el hijo',
+            frecuencia: 'diaria',
+            asignadoA: selectedChildId,
+            activo: true,
+            requiereFoto: Boolean(comp.fotoLocalBlob || comp.fotoRemotaUrl),
+            createdAt: comp.createdAt,
+            updatedAt: comp.createdAt,
+          }
+          completed.push({ task: extraTask, completion: comp })
+          if (comp.estado === 'pendiente_revision') inRev++
+          else if (comp.estado === 'aprobado') app++
+          else if (comp.estado === 'rechazado') rej++
+        }
+      }
+
       const total = pending.length + completed.length
 
       return {
@@ -173,7 +194,7 @@ export const AdminChildMonitoringPage: FC = () => {
         rejectedCount: rej,
         totalToday: total,
       }
-    }, [tasks, completions, currentDayOfWeek])
+    }, [tasks, completions, currentDayOfWeek, selectedChildId])
 
   const progressPercent = totalToday > 0 ? Math.round((completedCount / totalToday) * 100) : 0
 

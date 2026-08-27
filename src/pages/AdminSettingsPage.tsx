@@ -107,7 +107,7 @@ function setupInitialSheets() {
 
   // 3. Pestaña Completions
   getOrCreateSheet(ss, "Completions", [
-    "id", "taskId", "userId", "fecha", "horaCompletado", "fotoRemotaUrl", "estado", "comentarioAdmin", "createdAt"
+    "id", "taskId", "userId", "fecha", "horaCompletado", "fotoRemotaUrl", "estado", "comentarioAdmin", "createdAt", "tituloActividadExtra"
   ], "#059669");
 
   // Eliminar Hoja 1 por defecto si existe y está vacía
@@ -358,7 +358,8 @@ function doPost(e) {
           fecha: payload.fecha,
           horaCompletado: payload.horaCompletado,
           fotoRemotaUrl: fotoUrl || undefined,
-          estado: payload.estado || "pendiente_revision"
+          estado: payload.estado || "pendiente_revision",
+          tituloActividadExtra: payload.tituloActividadExtra || ""
         });
       } else {
         sheet.appendRow([
@@ -370,7 +371,8 @@ function doPost(e) {
           fotoUrl,
           payload.estado || "pendiente_revision",
           "",
-          new Date().toISOString()
+          new Date().toISOString(),
+          payload.tituloActividadExtra || ""
         ]);
       }
 
