@@ -13,9 +13,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'icons/*.png'],
       manifest: {
-        name: 'Tareas Familia',
-        short_name: 'Tareas',
+        name: 'Tasks - Tareas Familia',
+        short_name: 'Tasks',
         description: 'PWA para gestión y cumplimiento de tareas familiares',
+        id: '/',
         theme_color: '#2563eb',
         background_color: '#f8fafc',
         display: 'standalone',

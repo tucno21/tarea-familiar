@@ -69,7 +69,7 @@ export const InstallPrompt: FC = () => {
             <Smartphone className="w-4 h-4 text-white" />
           </div>
           <div className="min-w-0">
-            <p className="font-bold text-xs leading-tight">Instalar Tareas Familia</p>
+            <p className="font-bold text-xs leading-tight">Instalar Tasks</p>
             <p className="text-[11px] text-blue-100 truncate">Accede más rápido y úsala sin conexión</p>
           </div>
         </div>
