@@ -163,14 +163,39 @@ function doPost(e) {
       if (pHash && (pHash.length !== 64 || !/^[0-9a-fA-F]{64}$/.test(pHash))) {
         pHash = hashSha256(pHash);
       }
-      sheet.appendRow([
-        payload.id,
-        String(payload.username || "").trim().toLowerCase(),
-        pHash,
-        payload.role,
-        payload.nombre,
-        payload.avatarColor || "#10b981"
-      ]);
+
+      const data = sheet.getDataRange().getDisplayValues();
+      const headers = data.length > 0 ? data[0] : [];
+      const idIndex = headers.indexOf("id");
+      const usernameIndex = headers.indexOf("username");
+      let existingRow = -1;
+
+      for (let i = 1; i < data.length; i++) {
+        if ((idIndex !== -1 && data[i][idIndex] === payload.id) ||
+            (usernameIndex !== -1 && String(data[i][usernameIndex]).toLowerCase() === String(payload.username).toLowerCase())) {
+          existingRow = i + 1;
+          break;
+        }
+      }
+
+      if (existingRow !== -1) {
+        updateRowById(sheet, payload.id, {
+          username: String(payload.username || "").trim().toLowerCase(),
+          passwordHash: pHash,
+          role: payload.role,
+          nombre: payload.nombre,
+          avatarColor: payload.avatarColor || "#10b981"
+        });
+      } else {
+        sheet.appendRow([
+          payload.id,
+          String(payload.username || "").trim().toLowerCase(),
+          pHash,
+          payload.role,
+          payload.nombre,
+          payload.avatarColor || "#10b981"
+        ]);
+      }
       return jsonResponse({ success: true });
     }
 
@@ -221,18 +246,45 @@ function doPost(e) {
 
     if (action === "createTask") {
       const sheet = ss.getSheetByName("Tareas");
-      sheet.appendRow([
-        payload.id,
-        payload.titulo,
-        payload.descripcion || "",
-        payload.frecuencia,
-        payload.diasSemana ? JSON.stringify(payload.diasSemana) : "",
-        payload.asignadoA,
-        payload.activo,
-        payload.requiereFoto !== false,
-        payload.createdAt,
-        payload.updatedAt
-      ]);
+      const data = sheet.getDataRange().getDisplayValues();
+      const headers = data.length > 0 ? data[0] : [];
+      const idIndex = headers.indexOf("id");
+      let existingRow = -1;
+
+      if (idIndex !== -1) {
+        for (let i = 1; i < data.length; i++) {
+          if (data[i][idIndex] === payload.id) {
+            existingRow = i + 1;
+            break;
+          }
+        }
+      }
+
+      if (existingRow !== -1) {
+        updateRowById(sheet, payload.id, {
+          titulo: payload.titulo,
+          descripcion: payload.descripcion || "",
+          frecuencia: payload.frecuencia,
+          diasSemana: payload.diasSemana ? JSON.stringify(payload.diasSemana) : "",
+          asignadoA: payload.asignadoA,
+          activo: payload.activo,
+          requiereFoto: payload.requiereFoto !== false,
+          updatedAt: payload.updatedAt || new Date().toISOString()
+        });
+      } else {
+        sheet.appendRow([
+          payload.id,
+          payload.titulo,
+          payload.descripcion || "",
+          payload.frecuencia,
+          payload.diasSemana ? JSON.stringify(payload.diasSemana) : "",
+          payload.asignadoA,
+          payload.activo,
+          payload.requiereFoto !== false,
+          payload.createdAt || new Date().toISOString(),
+          payload.updatedAt || new Date().toISOString()
+        ]);
+      }
       return jsonResponse({ success: true });
     }
 
@@ -245,7 +297,16 @@ function doPost(e) {
       if (updates.requiereFoto !== undefined) {
         updates.requiereFoto = updates.requiereFoto !== false;
       }
+      if (!updates.updatedAt) {
+        updates.updatedAt = new Date().toISOString();
+      }
       updateRowById(sheet, payload.taskId, updates);
+      return jsonResponse({ success: true });
+    }
+
+    if (action === "deleteTask") {
+      const sheet = ss.getSheetByName("Tareas");
+      deleteRowById(sheet, payload.taskId);
       return jsonResponse({ success: true });
     }
 
@@ -273,17 +334,49 @@ function doPost(e) {
       }
 
       const sheet = ss.getSheetByName("Completions");
-      sheet.appendRow([
-        payload.completionId,
-        payload.taskId,
-        payload.userId,
-        payload.fecha,
-        payload.horaCompletado,
-        fotoUrl,
-        "pendiente_revision",
-        "",
-        new Date().toISOString()
-      ]);
+      const data = sheet.getDataRange().getDisplayValues();
+      const headers = data.length > 0 ? data[0] : [];
+      const idIndex = headers.indexOf("id");
+      const taskIndex = headers.indexOf("taskId");
+      const userIndex = headers.indexOf("userId");
+      const fechaIndex = headers.indexOf("fecha");
+      let existingRow = -1;
+
+      for (let i = 1; i < data.length; i++) {
+        const matchId = idIndex !== -1 && data[i][idIndex] === payload.completionId;
+        const matchTaskUserDate = taskIndex !== -1 && userIndex !== -1 && fechaIndex !== -1 &&
+                                  data[i][taskIndex] === payload.taskId &&
+                                  data[i][userIndex] === payload.userId &&
+                                  data[i][fechaIndex] === payload.fecha;
+        if (matchId || matchTaskUserDate) {
+          existingRow = i + 1;
+          break;
+        }
+      }
+
+      if (existingRow !== -1) {
+        const targetId = idIndex !== -1 ? data[existingRow - 1][idIndex] : payload.completionId;
+        updateRowById(sheet, targetId, {
+          taskId: payload.taskId,
+          userId: payload.userId,
+          fecha: payload.fecha,
+          horaCompletado: payload.horaCompletado,
+          fotoRemotaUrl: fotoUrl || undefined,
+          estado: payload.estado || "pendiente_revision"
+        });
+      } else {
+        sheet.appendRow([
+          payload.completionId,
+          payload.taskId,
+          payload.userId,
+          payload.fecha,
+          payload.horaCompletado,
+          fotoUrl,
+          payload.estado || "pendiente_revision",
+          "",
+          new Date().toISOString()
+        ]);
+      }
 
       return jsonResponse({ success: true, fotoRemotaUrl: fotoUrl });
     }

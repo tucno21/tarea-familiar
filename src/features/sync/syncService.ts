@@ -177,6 +177,13 @@ export async function syncTasks(): Promise<{ synced: number; failed: number }> {
 
       if (actionType === 'create') {
         response = await postToScript('createTask', item.payload.task)
+      } else if (actionType === 'delete') {
+        response = await postToScript('deleteTask', { taskId: item.payload?.taskId })
+      } else if (actionType === 'toggleActive') {
+        response = await postToScript('updateTask', {
+          taskId: item.payload?.taskId,
+          updates: { activo: item.payload?.activo, updatedAt: new Date().toISOString() },
+        })
       } else {
         response = await postToScript('updateTask', {
           taskId: item.payload?.taskId,

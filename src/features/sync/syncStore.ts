@@ -66,6 +66,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
           useAdminStore.getState().loadPendingCompletions()
           useAdminStore.getState().loadAllCompletions()
           useAdminStore.getState().loadUsers()
+          useAdminStore.getState().loadHijos()
         }
       }
 
